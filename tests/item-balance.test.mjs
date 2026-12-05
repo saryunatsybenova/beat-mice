@@ -11,32 +11,50 @@ const allEligible = { canOfferHealing: true, hasShield: false, hasCoinBonus: fal
 
 test('phase item tables and eligibility', () => {
   for (const stage of [1, 2]) assert.deepEqual(availableItems(stage, allEligible), []);
-  assert.deepEqual(Object.fromEntries(availableItems(3, allEligible)), {
-    cheese: 45, bigCheese: 20, heart: 20, shield: 15,
-  });
-  assert.deepEqual(Object.fromEntries(availableItems(4, allEligible)), {
-    cheese: 25, bigCheese: 15, heart: 15, shield: 10, glasses: 10, clover: 10, coin: 10, flower: 5,
-  });
+  assert.deepEqual(availableItems(3, allEligible), ['cheese', 'bigCheese', 'heart', 'shield']);
+  assert.deepEqual(availableItems(4, allEligible), [
+    'cheese', 'bigCheese', 'heart', 'shield', 'glasses', 'clover', 'coin', 'flower',
+  ]);
   assert.deepEqual(availableItems(5, allEligible), availableItems(4, allEligible));
-  assert.deepEqual(Object.fromEntries(availableItems(4, { ...allEligible, hasFlowerCharge: true })), {
-    cheese: 25, bigCheese: 15, heart: 15, shield: 10, glasses: 10, clover: 10, coin: 10,
-  });
+  assert.deepEqual(availableItems(3, { ...allEligible, hasShield: true }), ['cheese', 'bigCheese', 'heart']);
+  assert.deepEqual(availableItems(4, { ...allEligible, hasFlowerCharge: true }), [
+    'cheese', 'bigCheese', 'heart', 'shield', 'glasses', 'clover', 'coin',
+  ]);
   const full = new GameState();
-  assert.deepEqual(Object.fromEntries(availableItems(4, {
+  assert.deepEqual(availableItems(4, {
     canOfferHealing: full.canOfferHealing(0), hasShield: true, hasCoinBonus: true, hasFlowerCharge: false,
-  })), { cheese: 25, bigCheese: 15, glasses: 10, clover: 10 });
+  }), ['cheese', 'bigCheese', 'glasses', 'clover']);
 });
 
-test('seeded sampling uses one roll and normalizes only eligible weights', t => {
+test('one choice per equal interval, including repeated draws and empty or single choices', () => {
   assert.equal(drawUsefulItem([], () => assert.fail('Empty pool must not roll')), undefined);
+  assert.equal(drawUsefulItem(['shield'], () => 0.999), 'shield');
+  for (const choices of [
+    availableItems(3, allEligible),
+    availableItems(4, allEligible),
+    availableItems(3, { ...allEligible, hasShield: true }),
+  ]) {
+    assert.equal(new Set(choices).size, choices.length);
+    choices.forEach((item, index) => {
+      const start = index / choices.length;
+      const end = (index + 1) / choices.length;
+      const middle = (start + end) / 2;
+      assert.equal(drawUsefulItem(choices, () => start + 1e-10), item);
+      assert.equal(drawUsefulItem(choices, () => end - 1e-10), item);
+      assert.equal(drawUsefulItem(choices, () => middle), item);
+      assert.equal(drawUsefulItem(choices, () => middle), item);
+    });
+  }
+});
+
+test('seeded sampling uses one roll and gives every available type the same chance', t => {
   const samples = 20_000;
   for (const [stage, eligibility] of [
     [3, allEligible],
     [4, allEligible],
-    [4, { ...allEligible, canOfferHealing: false, hasShield: true, hasCoinBonus: true }],
+    [3, { ...allEligible, hasShield: true }],
   ]) {
-    const weights = availableItems(stage, eligibility);
-    const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+    const choices = availableItems(stage, eligibility);
     const draws = new Map();
     let seed = 20261124;
     let rolls = 0;
@@ -46,15 +64,15 @@ test('seeded sampling uses one roll and normalizes only eligible weights', t => 
       return seed / 2 ** 32;
     };
     for (let i = 0; i < samples; i++) {
-      const item = drawUsefulItem(weights, random);
+      const item = drawUsefulItem(choices, random);
       draws.set(item, (draws.get(item) ?? 0) + 1);
     }
     assert.equal(rolls, samples);
-    assert.equal(draws.size, weights.length);
-    for (const [item, weight] of weights) {
-      assert.ok(Math.abs(draws.get(item) / samples - weight / total) < 0.015, item);
+    assert.equal(draws.size, choices.length);
+    for (const item of choices) {
+      assert.ok(Math.abs(draws.get(item) / samples - 1 / choices.length) < 0.015, item);
     }
-    t.diagnostic(`Phase ${stage}, eligible weight ${total}: ${JSON.stringify(Object.fromEntries(draws))}`);
+    t.diagnostic(`Phase ${stage}, ${choices.length} eligible types: ${JSON.stringify(Object.fromEntries(draws))}`);
   }
 });
 
@@ -68,7 +86,7 @@ test('both healing offers return after 20 appearances, and an existing heal refr
   assert.equal(state.canOfferHealing(27), true);
   assert.equal(state.restoreLife(19), true);
   const offeredAt = count => availableItems(4, { ...allEligible, canOfferHealing: state.canOfferHealing(count) })
-    .map(([type]) => type).filter(type => type === 'heart' || type === 'flower');
+    .filter(type => type === 'heart' || type === 'flower');
   assert.deepEqual(offeredAt(38), []);
   assert.deepEqual(offeredAt(39), ['heart', 'flower']);
 });

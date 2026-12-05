@@ -1,8 +1,5 @@
 import type { GameStage } from './GameState';
-import { BALANCE } from './settings';
 import type { UsefulItemType } from './visuals';
-
-type ItemWeight = [UsefulItemType, number];
 
 interface ItemAvailability {
   canOfferHealing: boolean;
@@ -11,33 +8,20 @@ interface ItemAvailability {
   hasFlowerCharge: boolean;
 }
 
-export function availableItems(stage: GameStage, state: ItemAvailability): ItemWeight[] {
+export function availableItems(stage: GameStage, state: ItemAvailability): UsefulItemType[] {
   if (stage < 3) return [];
-  const weights = stage >= 4
-    ? BALANCE.phase4UsefulItemChances
-    : { ...BALANCE.usefulItemChances, glasses: 0, clover: 0, coin: 0, flower: 0 };
-  const choices: ItemWeight[] = [
-    ['cheese', weights.cheese],
-    ['bigCheese', weights.bigCheese],
-    ['heart', state.canOfferHealing ? weights.heart : 0],
-    ['shield', state.hasShield ? 0 : weights.shield],
-    ['glasses', weights.glasses],
-    ['clover', weights.clover],
-    ['coin', state.hasCoinBonus ? 0 : weights.coin],
-    ['flower', state.canOfferHealing && !state.hasFlowerCharge ? weights.flower : 0],
-  ];
-  return choices.filter(([, weight]) => weight > 0);
+  const choices: UsefulItemType[] = ['cheese', 'bigCheese'];
+  if (state.canOfferHealing) choices.push('heart');
+  if (!state.hasShield) choices.push('shield');
+  if (stage >= 4) {
+    choices.push('glasses', 'clover');
+    if (!state.hasCoinBonus) choices.push('coin');
+    if (state.canOfferHealing && !state.hasFlowerCharge) choices.push('flower');
+  }
+  return choices;
 }
 
-export function drawUsefulItem(choices: readonly ItemWeight[], random = Math.random): UsefulItemType | undefined {
-  const total = choices.reduce((sum, [, weight]) => sum + weight, 0);
-  if (total === 0) return;
-
-  // Один бросок по доступным весам, без повторного выбора исключённых предметов.
-  let roll = random() * total;
-  for (const [type, weight] of choices) {
-    if (roll < weight) return type;
-    roll -= weight;
-  }
-  return choices.at(-1)?.[0];
+export function drawUsefulItem(choices: readonly UsefulItemType[], random = Math.random): UsefulItemType | undefined {
+  if (choices.length === 0) return;
+  return choices[Math.floor(random() * choices.length)];
 }

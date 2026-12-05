@@ -57,7 +57,7 @@ export class GameScene extends Phaser.Scene {
   private predictionsRemaining = 0;
   private cloverRemaining = 0;
   private flowerActive = false;
-  private nextItem?: { at: number; guaranteedCheese: boolean };
+  private nextItemAt?: number;
   private activeItem?: { hole: Hole; id: string; expiresAt: number };
   private holeBlock?: { holes: Hole[]; target: number; expiresAt?: number };
   private soundEnabled = true;
@@ -395,10 +395,7 @@ export class GameScene extends Phaser.Scene {
         this.gardenEvents.startCounting(this.mouseAppearances);
       }
       if (stage === 3) {
-        this.nextItem = {
-          at: this.mouseAppearances + BALANCE.phase3FirstItemAppearances,
-          guaranteedCheese: true,
-        };
+        this.nextItemAt = this.mouseAppearances + BALANCE.phase3FirstItemAppearances;
       }
       if (transition.nextStage) {
         this.playPhaseTransition(transition.nextStage);
@@ -489,8 +486,7 @@ export class GameScene extends Phaser.Scene {
 
   private tryOfferItem(freedHole?: Hole): void {
     if (this.state.phase !== 'playing' || this.state.gameStage < 3 || this.state.lives === 0) return;
-    const offer = this.nextItem;
-    if (!offer || this.mouseAppearances < offer.at || this.activeItem ||
+    if (this.nextItemAt === undefined || this.mouseAppearances < this.nextItemAt || this.activeItem ||
       this.holeBlock) return;
 
     const choices = availableItems(this.state.gameStage, {
@@ -499,14 +495,13 @@ export class GameScene extends Phaser.Scene {
       hasCoinBonus: this.state.hasCoinBonus,
       hasFlowerCharge: this.flowerActive || this.field.predictedType === 'friendly',
     });
-    if (!offer.guaranteedCheese && choices.length === 0) {
+    if (choices.length === 0) {
       this.scheduleNextItem();
       return;
     }
-    const hole = this.field.spawnUsefulItem(
-      () => offer.guaranteedCheese ? 'cheese' : drawUsefulItem(choices), freedHole);
+    const hole = this.field.spawnUsefulItem(() => drawUsefulItem(choices), freedHole);
     if (!hole) return; // Наступивший срок остаётся в силе до освобождения норы.
-    this.nextItem = undefined;
+    this.nextItemAt = undefined;
     const id = analyticsId();
     this.activeItem = { hole, id, expiresAt: this.mouseAppearances + BALANCE.usefulItemVisibleAppearances };
     this.field.updateItemCount(hole, BALANCE.usefulItemVisibleAppearances);
@@ -531,7 +526,7 @@ export class GameScene extends Phaser.Scene {
   private scheduleNextItem(): void {
     if (this.holeBlock) return;
     const appearances = Phaser.Math.Between(BALANCE.usefulItemWaitMinAppearances, BALANCE.usefulItemWaitMaxAppearances);
-    this.nextItem = { at: this.mouseAppearances + appearances, guaranteedCheese: false };
+    this.nextItemAt = this.mouseAppearances + appearances;
   }
 
   private collectUsefulItem(hole: Hole): void {
@@ -540,7 +535,7 @@ export class GameScene extends Phaser.Scene {
     this.partyTask?.count('items');
     this.updateTaskProgress();
     this.resolveUsefulItem(hole, 'collected');
-    this.nextItem = undefined;
+    this.nextItemAt = undefined;
     if (type === 'cheese' || type === 'bigCheese') {
       // Нора сыра участвует в случайном выборе вместе с другими свободными норами.
       this.field.clearItem(hole, { animate: false, notify: false });
@@ -645,7 +640,7 @@ export class GameScene extends Phaser.Scene {
     this.predictionsRemaining = 0;
     this.cloverRemaining = 0;
     this.flowerActive = false;
-    this.nextItem = undefined;
+    this.nextItemAt = undefined;
     this.activeItem = undefined;
     this.holeBlock = undefined;
   }

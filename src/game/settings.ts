@@ -28,8 +28,6 @@ export const BALANCE = {
   usefulItemWaitMinAppearances: 10,
   usefulItemWaitMaxAppearances: 14,
   usefulItemVisibleAppearances: 4,
-  usefulItemChances: { cheese: 45, bigCheese: 20, heart: 20, shield: 15 },
-  phase4UsefulItemChances: { cheese: 25, bigCheese: 15, heart: 15, shield: 10, glasses: 10, clover: 10, coin: 10, flower: 5 },
   friendlyMouseLifeGain: 1,
   healingCooldownAppearances: 20,
   cheeseCoinBonus: 10,
