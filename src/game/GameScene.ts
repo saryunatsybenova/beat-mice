@@ -140,7 +140,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private frameGame() {
-    const { width: screenWidth, height: screenHeight } = this.scale;
+    const { canvasBounds, displayScale } = this.scale;
+    const { width: screenWidth, height: screenHeight } = canvasBounds;
     const portrait = screenWidth < screenHeight;
     const compact = !portrait && screenHeight < 480;
     const width = portrait ? 480 : compact ? 800 : 960;
@@ -148,7 +149,10 @@ export class GameScene extends Phaser.Scene {
     const header = this.state.phase === 'menu' || this.state.phase === 'gameover' ? 0 : PAUSE_HEADER_HEIGHT;
     const gameHeight = Math.max(1, screenHeight - header);
     const zoom = Math.min(screenWidth / width, gameHeight / height);
-    this.cameras.main.setViewport(0, header, screenWidth, gameHeight).setZoom(zoom).centerOn(width / 2, height / 2);
+    const headerPixels = Math.round(header * displayScale.y);
+    this.cameras.main.setViewport(0, headerPixels, this.scale.width, Math.max(1, this.scale.height - headerPixels))
+      .setZoom(zoom * displayScale.x, zoom * displayScale.y)
+      .centerOn(width / 2, height / 2);
     this.ui.positionPauseButton((gameHeight - height * zoom) / 2 + 6, (screenWidth - width * zoom) / 2 + 12);
     return { width, height, compact };
   }
