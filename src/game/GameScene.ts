@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GameState, type TransitionStage } from './GameState';
 import { GardenVisitors } from './GardenVisitors';
-import { GardenEvents } from './GardenEvents';
+import { GardenEvents, type GardenEvent } from './GardenEvents';
 import { GardenEventEffects } from './GardenEventEffects';
 import { GardenDecor } from './gardenArt';
 import { MouseField, type Hole } from './MouseField';
@@ -34,6 +34,7 @@ export class GameScene extends Phaser.Scene {
   private pausedTweens: Phaser.Tweens.Tween[] = [];
   private phaseTransitionTimer?: Phaser.Time.TimerEvent;
   private eventWarningTimer?: Phaser.Time.TimerEvent;
+  private pendingEventIntro?: Readonly<GardenEvent>;
   private mouseAppearances = 0;
   private predictionsRemaining = 0;
   private cloverRemaining = 0;
@@ -82,6 +83,11 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.state.phase !== 'playing' || this.state.lives === 0) return;
+    const intro = this.pendingEventIntro;
+    if (intro) {
+      this.pendingEventIntro = undefined;
+      if (intro === this.gardenEvents.current) this.ui.showGardenEventIntro(intro.type);
+    }
     if (this.gardenEvents.prepare(this.mouseAppearances)) this.showEventWarning();
     this.visitors.update(this.state.gameStage, this.mouseAppearances, delta, !this.gardenEvents.current);
     this.eventEffects.update(delta, this.activeGardenEvent);
@@ -416,6 +422,8 @@ export class GameScene extends Phaser.Scene {
       this.updateEventPresentation();
       const event = this.gardenEvents.current;
       if (event?.status !== 'active') return;
+      // Показ ждёт игрового кадра без перехода фазы, а событие уже действует.
+      this.pendingEventIntro = event;
       this.eventEffects.start(event.type);
       if (event.type === 'invasion') {
         const { durationMs, amplitude } = GARDEN_EVENT_EFFECTS.invasion.shake;
@@ -590,6 +598,7 @@ export class GameScene extends Phaser.Scene {
   private resetAppearanceEffects(): void {
     this.eventWarningTimer?.remove();
     this.eventWarningTimer = undefined;
+    this.pendingEventIntro = undefined;
     this.gardenEvents.reset();
     this.eventEffects.clear();
     this.stopSignal();

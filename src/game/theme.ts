@@ -2,6 +2,7 @@
 export const ANIMATION = {
   appear: 150, hide: 120, feedback: 500, button: 90,
   phaseText: 240, phaseTextHold: 420, phaseWave: 850,
+  eventTitleFade: 130, eventTitleHold: 550,
 };
 export const COLORS = {
   ground: 0xc7dfa3, grass: 0xaccd84, leaf: 0x6c9858,
@@ -21,5 +22,5 @@ export const HOLE_RADIUS = 58;
 
 export const EVENT_ACCENTS = {
   goldRush: { rimColor: 0xffce42, rimOutline: 0xa2651c, textColor: 0x77501b },
-  invasion: { rimColor: 0xf87945, rimOutline: 0xa43d28, textColor: 0x803f32 },
+  invasion: { rimColor: 0xf87945, rimOutline: 0xa43d28, textColor: 0x8c2423 },
 } as const;

@@ -20,14 +20,15 @@ interface UIActions {
 }
 
 const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5: '#874a38' } as const;
+const STREAK_COLOR = '#244622';
 const STAGE_SUBTITLES = {
   2: 'Мыши наступают!',
   4: 'Сад полон сюрпризов!',
   5: 'Мыши набирают темп!',
 } as const;
-const EVENT_LABELS: Record<GardenEventType, { title: string; rule: string }> = {
-  goldRush: { title: 'Золотая лихорадка', rule: 'больше золотых мышей!' },
-  invasion: { title: 'Нашествие', rule: 'мыши появляются чаще!' },
+const EVENT_LABELS: Record<GardenEventType, string> = {
+  goldRush: 'Золотая лихорадка',
+  invasion: 'Нашествие',
 };
 
 /** HUD, всплывающие подсказки и экраны. Не изменяет игровые правила. */
@@ -38,7 +39,7 @@ export class GameUI {
   private bestScoreText!: Phaser.GameObjects.Text;
   private streakText!: Phaser.GameObjects.Text;
   private taskText!: Phaser.GameObjects.Text;
-  private eventTitle!: Phaser.GameObjects.Text;
+  private eventCornerText!: Phaser.GameObjects.Text;
   private blockGroupText!: Phaser.GameObjects.Text;
   private predictionsText!: Phaser.GameObjects.Text;
   private cloverText!: Phaser.GameObjects.Text;
@@ -57,6 +58,7 @@ export class GameUI {
   private phaseTransitionLayer?: Phaser.GameObjects.Container;
   private decoyWarning?: Phaser.GameObjects.Container;
   private streakNotice?: Phaser.GameObjects.Text;
+  private eventIntro?: Phaser.GameObjects.Text;
   private bigCheeseNotice?: Phaser.GameObjects.Text;
   private topNotice?: Phaser.GameObjects.Text;
   private readonly transientEffects = new Set<Phaser.GameObjects.GameObject>();
@@ -92,11 +94,12 @@ export class GameUI {
 
   resize(width: number, height: number, fieldBounds: MouseField['gardenBounds']): void {
     this.hideDecoyWarning();
-    this.clearTransientEffects(this.streakNotice);
+    this.clearTransientEffects(this.streakNotice, this.eventIntro);
     this.layoutWidth = width;
     this.layoutHeight = height;
     this.fieldBounds = fieldBounds;
     this.streakNotice?.setPosition(this.fieldNoticeRight, fieldBounds.y + 10);
+    if (this.eventIntro) this.positionEventHeadline(this.eventIntro);
     this.hud?.destroy();
     this.createHud();
     if (this.uiLayer?.active) {
@@ -136,12 +139,36 @@ export class GameUI {
   }
 
   updateGardenEvent(event?: Readonly<GardenEvent>): void {
-    this.eventTitle.setVisible(event !== undefined);
-    if (!event) return;
-    const { title, rule } = EVENT_LABELS[event.type];
-    const color = EVENT_ACCENTS[event.type].textColor.toString(16).padStart(6, '0');
-    this.eventTitle.setText(event.status === 'active' ? `${title}\u00a0·\u00a0${event.remaining}` : `${title}\n${rule}`)
-      .setColor(`#${color}`);
+    this.eventCornerText.setVisible(event?.status === 'active');
+    if (event?.status !== 'active') {
+      this.hideGardenEventIntro();
+      return;
+    }
+    this.eventCornerText.setText(`Появлений: ${event.remaining}`)
+      .setColor(`#${EVENT_ACCENTS[event.type].textColor.toString(16)}`);
+  }
+
+  showGardenEventIntro(type: GardenEventType): void {
+    const title = makeText(this.scene, 0, 0, EVENT_LABELS[type], 34, EVENT_ACCENTS[type].rimColor, 0.5, 0.5)
+      .setFontStyle('bold').setStroke('#4b2d21', 3).setLineSpacing(1).setDepth(12).setAlpha(0);
+    this.positionEventHeadline(title);
+    this.eventIntro = title;
+    this.transientEffects.add(title);
+    this.scene.tweens.add({
+      targets: title, alpha: 1, duration: ANIMATION.eventTitleFade, hold: ANIMATION.eventTitleHold,
+      yoyo: true, ease: 'Sine.inOut', onComplete: () => this.destroyTransient(title),
+    });
+  }
+
+  private positionEventHeadline(title: Phaser.GameObjects.Text): void {
+    const { x, y, width, height } = this.fieldBounds;
+    title.setPosition(x + width / 2, y + height / 2).setWordWrapWidth(Math.min(360, width / 2));
+  }
+
+  private hideGardenEventIntro(): void {
+    if (!this.eventIntro) return;
+    this.scene.tweens.killTweensOf(this.eventIntro);
+    this.destroyTransient(this.eventIntro);
   }
 
   private get fieldNoticeRight(): number {
@@ -160,9 +187,7 @@ export class GameUI {
     const active = this.state.scoreMultiplier > 1;
     const multiplier = `×${BALANCE.streakMultiplier}`;
     const detail = active ? multiplier : `До ${multiplier}: ещё ${BALANCE.streakThreshold - streak}`;
-    this.streakText.setText(`Серия: ${streak} · ${detail}`)
-      .setColor(active ? '#386135' : '#493e32')
-      .setFontStyle(active ? 'bold' : 'normal');
+    this.streakText.setText(`Серия: ${streak} · ${detail}`);
   }
 
   updateBlockGroup(closed?: number, remaining?: number): void {
@@ -195,9 +220,8 @@ export class GameUI {
       this.destroyTransient(this.streakNotice);
     }
     const label = activated ? `Серия! Очки ×${BALANCE.streakMultiplier}` : 'Серия прервана';
-    const color = activated ? '#386135' : COLORS.holeInner;
-    const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 16, color, 1, 0)
-      .setPadding(7, 3).setBackgroundColor('#fff8e9').setFontStyle('bold').setDepth(12);
+    const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 17, STREAK_COLOR, 1, 0)
+      .setFontStyle('bold').setDepth(12);
     this.streakNotice = notice;
     this.transientEffects.add(notice);
     this.scene.tweens.add({
@@ -207,6 +231,7 @@ export class GameUI {
   }
 
   showPhaseTransition(stage: TransitionStage, animate = true): void {
+    this.hideGardenEventIntro();
     this.hidePhaseTransition();
     const w = this.layoutWidth, h = this.layoutHeight;
     const centerY = h / 2 + 28;
@@ -447,6 +472,7 @@ export class GameUI {
     effect.destroy();
     if (this.decoyWarning === effect) this.decoyWarning = undefined;
     if (this.streakNotice === effect) this.streakNotice = undefined;
+    if (this.eventIntro === effect) this.eventIntro = undefined;
     if (this.bigCheeseNotice === effect) this.bigCheeseNotice = undefined;
     if (this.topNotice === effect) {
       this.topNotice = undefined;
@@ -473,9 +499,9 @@ export class GameUI {
     this.hud?.destroy();
   }
 
-  private clearTransientEffects(keep?: Phaser.GameObjects.GameObject): void {
+  private clearTransientEffects(...keep: (Phaser.GameObjects.GameObject | undefined)[]): void {
     for (const effect of this.transientEffects) {
-      if (effect === keep) continue;
+      if (keep.includes(effect)) continue;
       this.scene.tweens.killTweensOf(effect);
       this.destroyTransient(effect);
     }
@@ -525,19 +551,18 @@ export class GameUI {
     }
     this.stageText = makeText(this.scene, w / 2, 119, '', 18, COLORS.muted, 0.5, 0.5);
     this.showStage(this.state.gameStage);
-    this.streakText = makeText(this.scene, this.fieldNoticeRight, 119, '', 16, COLORS.ink, 1, 0.5);
+    this.streakText = makeText(this.scene, this.fieldNoticeRight, 119, '', portrait ? 15 : 16, STREAK_COLOR, 1, 0.5)
+      .setFontStyle('bold');
     const bounds = this.fieldBounds;
-    const eventY = bounds.y + (compact ? -16 : 10);
-    this.eventTitle = makeText(this.scene, bounds.x + 16, eventY, '', 16, COLORS.ink)
-      .setPadding(7, 3).setBackgroundColor('#fff8e9').setAlign('left').setLineSpacing(1)
-      .setWordWrapWidth(bounds.width / 2 - 54).setFontStyle('bold').setVisible(false);
+    this.eventCornerText = makeText(this.scene, bounds.x + 16, bounds.y + 10, '', 17, COLORS.ink)
+      .setFontStyle('bold').setVisible(false);
     this.blockGroupText = makeText(this.scene, w / 2, this.layoutHeight - 12, '', 16, COLORS.ink, 0.5, 0.5)
       .setVisible(false);
     this.predictionsText = makeText(this.scene, 16, this.layoutHeight - 12, '', 16, COLORS.ink, 0, 0.5)
       .setFontStyle('bold').setVisible(false);
     this.cloverText = makeText(this.scene, w - 16, this.layoutHeight - 12, '', 16, COLORS.ink, 1, 0.5)
       .setFontStyle('bold').setVisible(false);
-    this.hud.add([this.stageText, this.streakText, this.eventTitle,
+    this.hud.add([this.stageText, this.streakText, this.eventCornerText,
       this.blockGroupText, this.predictionsText, this.cloverText]);
     this.drawHearts();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'transition' ||
