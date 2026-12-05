@@ -106,16 +106,16 @@ export class MouseField {
     this.drawEventAccent();
   }
 
-  shake(durationMs: number, amplitude: number): void {
+  shake(durationMs: number, amplitude: number, pulses = 3): void {
     this.cancelShake();
     const targets = [this.ground, this.holeDecor]
       .filter((object): object is Phaser.GameObjects.Container => object !== undefined);
     this.shakeTween = this.scene.tweens.add({
       targets,
       x: amplitude,
-      duration: durationMs / 6,
+      duration: durationMs / (2 * pulses),
       yoyo: true,
-      repeat: 2,
+      repeat: pulses - 1,
       ease: 'Sine.inOut',
       onComplete: () => { this.shakeTween = undefined; },
     });
@@ -447,6 +447,7 @@ export class MouseField {
   }
 
   clearAll(): void {
+    this.cancelShake();
     this.stopSpawns();
     for (const hole of this.holes) {
       this.clearMouse(hole, false, false);
@@ -462,7 +463,6 @@ export class MouseField {
   }
 
   dispose(): void {
-    this.cancelShake();
     this.clearAll();
     this.ground?.destroy();
     this.holeDecor?.destroy();
@@ -546,9 +546,9 @@ export class MouseField {
     this.eventRim?.clear();
     if (!this.eventRim || !this.eventAccent) return;
     const { x, y, width, height, radius } = this.gardenBounds;
-    const { rimColor } = EVENT_ACCENTS[this.eventAccent];
-    this.eventRim.lineStyle(10, rimColor, 0.17).strokeRoundedRect(x + 6, y + 6, width - 12, height - 12, radius - 6);
-    this.eventRim.lineStyle(3, rimColor, 0.56).strokeRoundedRect(x + 3, y + 3, width - 6, height - 6, radius - 3);
+    const { rimColor, rimOutline } = EVENT_ACCENTS[this.eventAccent];
+    this.eventRim.lineStyle(8, rimOutline).strokeRoundedRect(x + 4, y + 4, width - 8, height - 8, radius - 4);
+    this.eventRim.lineStyle(5, rimColor).strokeRoundedRect(x + 4, y + 4, width - 8, height - 8, radius - 4);
   }
 
   private cancelShake(): void {

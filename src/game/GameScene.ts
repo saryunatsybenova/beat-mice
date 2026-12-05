@@ -7,7 +7,7 @@ import { GardenDecor } from './gardenArt';
 import { MouseField, type Hole } from './MouseField';
 import { GameUI } from './ui/GameUI';
 import { availableItems, drawUsefulItem } from './itemBalance';
-import { BALANCE, GARDEN_EVENTS, GARDEN_REWARDS } from './settings';
+import { BALANCE, GARDEN_EVENTS, GARDEN_EVENT_EFFECTS, GARDEN_REWARDS } from './settings';
 import { COLORS } from './theme';
 import { ProgressStore } from './ProgressStore';
 import type { PartyTask } from './personalTasks';
@@ -94,7 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshGardenDecor();
     this.eventEffects.resize(this.field.gardenBounds);
     this.visitors.resize(this.field.gardenBounds, this.field.holes[0].y, this.field.holes[BALANCE.gridCols].y, compact);
-    this.ui.resize(width, height);
+    this.ui.resize(width, height, this.field.gardenBounds);
     this.updateBlockIndicators();
     this.ui.updatePredictions(this.predictionsRemaining);
     this.ui.updateClover(this.cloverRemaining);
@@ -400,7 +400,10 @@ export class GameScene extends Phaser.Scene {
     if (event?.status === 'active') {
       this.eventEffects.onMouseAppeared(event.type, hole);
       this.gardenEvents.onMouseAppeared(this.mouseAppearances);
-      if (!this.gardenEvents.current && event.type === 'invasion') this.field.setSpawnInterval(this.spawnIntervalMs);
+      if (!this.gardenEvents.current) {
+        this.eventEffects.clear();
+        if (event.type === 'invasion') this.field.setSpawnInterval(this.spawnIntervalMs);
+      }
       this.updateEventPresentation();
     }
   }
@@ -412,10 +415,11 @@ export class GameScene extends Phaser.Scene {
       this.gardenEvents.activate();
       this.updateEventPresentation();
       const event = this.gardenEvents.current;
-      if (event?.status === 'active') {
-        this.eventEffects.start(event.type, this.ui.gardenEventLabelPosition, this.field.holes);
-      }
-      if (event?.type === 'invasion') {
+      if (event?.status !== 'active') return;
+      this.eventEffects.start(event.type);
+      if (event.type === 'invasion') {
+        const { durationMs, amplitude } = GARDEN_EVENT_EFFECTS.invasion.shake;
+        this.field.shake(durationMs, amplitude, 1);
         this.field.setSpawnInterval(this.spawnIntervalMs);
         this.playSignal(GARDEN_EVENTS.invasionSignalFrequencies, GARDEN_EVENTS.invasionSignalMs,
           () => this.state.phase === 'playing' && this.gardenEvents.current === event);
@@ -424,7 +428,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateEventPresentation(): void {
-    const event = this.state.isTransitioning ? undefined : this.gardenEvents.current;
+    const event = this.gardenEvents.current;
     this.ui.updateGardenEvent(event);
     this.field.setEventAccent(event?.status === 'active' ? event.type : undefined);
   }

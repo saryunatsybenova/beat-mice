@@ -113,12 +113,12 @@ export const GARDEN_EVENTS = {
 export const GARDEN_EVENT_EFFECTS = {
   maxSprites: 36,
   goldRush: {
-    intro: { count: 13, durationMs: 680, spreadX: 86, spreadY: 41 },
+    intro: { perSide: 9, durationMs: 720, inset: 14 },
     edge: { minIntervalMs: 850, maxIntervalMs: 1_450, durationMs: 570, inset: 17 },
     mouse: { durationMs: 480, sideOffset: 49 },
   },
   invasion: {
-    dust: { perHole: 2, onMouse: 2, durationMs: 460, offsetX: 37, offsetY: 22 },
-    tracks: { perSide: 7, stepDelayMs: 85, durationMs: 580, inset: 18, spacing: 27 },
+    shake: { durationMs: 160, amplitude: 5 },
+    tracks: { perSide: 7, stepDelayMs: 85, durationMs: 580, inset: 11, spacing: 27 },
   },
 } as const;

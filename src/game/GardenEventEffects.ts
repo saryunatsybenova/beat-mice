@@ -5,7 +5,7 @@ import { GARDEN_EVENT_EFFECTS as SETTINGS } from './settings';
 
 const TEXTURES = {
   star: 'garden-event-star', spark: 'garden-event-spark', glow: 'garden-event-glow',
-  dust: 'garden-event-dust', paw: 'garden-event-paw',
+  paw: 'garden-event-paw',
 } as const;
 
 type Particle = {
@@ -43,45 +43,44 @@ export class GardenEventEffects {
     this.clear();
   }
 
-  start(event: GardenEventType, label: { x: number; y: number }, holes: readonly Hole[]): void {
+  start(event: GardenEventType): void {
     this.skipDelta = true;
+    const { bounds } = this;
     if (event === 'goldRush') {
       this.edgeWait = this.nextEdgeWait();
-      const { count, durationMs, spreadX, spreadY } = SETTINGS.goldRush.intro;
-      for (let index = 0; index < count; index++) {
-        const angle = index / count * Math.PI * 2;
-        const dx = Math.cos(angle), dy = Math.sin(angle);
-        this.emit(index % 3 === 0 ? 'star' : 'spark', {
-          x: label.x + dx * spreadX * 0.44, y: label.y + dy * 7,
-          dx: dx * spreadX * 0.56, dy: dy * spreadY,
-          scale: this.random.realInRange(0.46, 0.8), alpha: 0.95,
-          spin: this.random.between(-115, 115), duration: durationMs, delay: index % 3 * 35,
-        });
+      const { perSide, durationMs, inset } = SETTINGS.goldRush.intro;
+      const span = bounds.height - 2 * bounds.radius;
+      for (let index = 0; index < perSide; index++) {
+        for (const side of [-1, 1]) {
+          this.emit(index % 3 === 1 ? 'spark' : 'star', {
+            x: side < 0 ? bounds.x + inset : bounds.x + bounds.width - inset,
+            y: bounds.y + bounds.radius + (index + 0.5) * span / perSide,
+            dx: side * 8, dy: this.random.between(-15, 15),
+            scale: this.random.realInRange(0.64, 0.94), alpha: 1,
+            spin: this.random.between(-115, 115), duration: durationMs, delay: index % 3 * 35,
+          });
+        }
       }
       return;
     }
 
-    holes.forEach((hole, index) => this.dust(hole, SETTINGS.invasion.dust.perHole, index * 13));
-    const { bounds } = this;
     const { perSide, inset, spacing, stepDelayMs, durationMs } = SETTINGS.invasion.tracks;
     for (let index = 0; index < perSide; index++) {
       const y = bounds.y + bounds.radius + index * spacing;
       const sway = index % 2 === 0 ? -4 : 4;
       for (const direction of [-1, 1]) {
         this.emit('paw', {
-          x: direction < 0 ? bounds.x + inset + sway : bounds.x + bounds.width - inset - sway,
+          x: direction < 0 ? bounds.x + inset : bounds.x + bounds.width - inset,
           y: direction < 0 ? y : bounds.y + bounds.height - (y - bounds.y),
           angle: direction < 0 ? 180 + sway * 4 : sway * 4,
-          scale: 0.83, alpha: 0.72, duration: durationMs, delay: index * stepDelayMs,
+          scale: 0.7, alpha: 0.72, duration: durationMs, delay: index * stepDelayMs,
         });
       }
     }
   }
 
   onMouseAppeared(event: GardenEventType, hole: Hole): void {
-    if (event === 'invasion') {
-      this.dust(hole, SETTINGS.invasion.dust.onMouse);
-    } else if (hole.mouseType === 'golden') {
+    if (event === 'goldRush' && hole.mouseType === 'golden') {
       const { durationMs, sideOffset } = SETTINGS.goldRush.mouse;
       for (const direction of [-1, 1]) {
         const x = hole.x + direction * sideOffset;
@@ -149,19 +148,6 @@ export class GardenEventEffects {
     this.emit('spark', { x, y, dy: -7, scale: 0.7, spin: 45, alpha: 0.86, duration: durationMs });
   }
 
-  private dust(hole: Hole, count: number, delay = 0): void {
-    const { durationMs, offsetX, offsetY } = SETTINGS.invasion.dust;
-    for (let index = 0; index < count; index++) {
-      const direction = index % 2 === 0 ? -1 : 1;
-      this.emit('dust', {
-        x: hole.x + direction * offsetX, y: hole.y + offsetY,
-        dx: direction * this.random.between(13, 23), dy: -this.random.between(4, 10),
-        scale: this.random.realInRange(0.61, 0.84), grow: 0.48, alpha: 0.74,
-        spin: direction * 19, duration: durationMs, delay,
-      });
-    }
-  }
-
   private emit(texture: keyof typeof TEXTURES, motion: Omit<Particle, 'sprite' | 'age'>): void {
     if (this.particles.length >= SETTINGS.maxSprites) return;
     const sprite = this.scene.add.sprite(motion.x, motion.y, TEXTURES[texture]).setDepth(-4).setVisible(false);
@@ -191,10 +177,6 @@ function createTextures(scene: Phaser.Scene): void {
     .fillStyle(0xffeb9b, 0.39).fillCircle(16, 16, 7)
     .fillStyle(0xfff7d4, 0.67).fillCircle(16, 16, 4);
   brush.generateTexture(TEXTURES.glow, 32, 32).clear();
-  brush.fillStyle(0xc29e73, 0.46).fillEllipse(16, 18, 29, 15)
-    .fillStyle(0xe0bc88, 0.78).fillCircle(10, 16, 6).fillCircle(18, 13, 8).fillCircle(24, 17, 5)
-    .fillStyle(0xf4daaa, 0.64).fillEllipse(16, 17, 19, 8);
-  brush.generateTexture(TEXTURES.dust, 32, 32).clear();
   brush.fillStyle(0x9b6a4d, 0.86).fillEllipse(16, 21, 12, 10)
     .fillCircle(9, 14, 2.8).fillCircle(14, 10, 3).fillCircle(20, 11, 2.8).fillCircle(24, 15, 2.5);
   brush.generateTexture(TEXTURES.paw, 32, 32);

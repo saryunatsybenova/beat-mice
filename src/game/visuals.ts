@@ -13,17 +13,28 @@ export interface MouseAppearance {
 export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
   const mouse = scene.add.container(x, y);
+  const isDecoy = type === 'decoy';
   const isGolden = type === 'golden';
-  const bodyColor = isGolden ? 0xe9bd4c : COLORS.mouseBody;
+  const bodyColor = isDecoy ? 0xc85b3d : isGolden ? 0xe9bd4c : COLORS.mouseBody;
+  const outlineColor = isDecoy ? 0x883b30 : 0xa59585;
   const earColor = isGolden ? 0xffe18a : COLORS.mouseEar;
   mouse.add(scene.add.ellipse(0, 18, 90, 27, COLORS.holeInner).setAlpha(0.18));
-  mouse.add(scene.add.circle(-29, -30, 22, bodyColor).setStrokeStyle(2, 0xa59585));
-  mouse.add(scene.add.circle(29, -30, 22, bodyColor).setStrokeStyle(2, 0xa59585));
-  mouse.add(scene.add.circle(-29, -30, 14, earColor));
-  mouse.add(scene.add.circle(29, -30, 14, earColor));
-  mouse.add(scene.add.ellipse(0, -4, 80, 76, bodyColor).setStrokeStyle(2, 0xa59585));
+  if (isDecoy) {
+    for (const side of [-1, 1]) {
+      const angle = side * 28;
+      mouse.add(scene.add.ellipse(side * 33, -34, 38, 19, bodyColor)
+        .setAngle(angle).setStrokeStyle(2, outlineColor));
+      mouse.add(scene.add.ellipse(side * 36, -34, 22, 8, 0xf19a7d).setAngle(angle));
+    }
+  } else {
+    mouse.add(scene.add.circle(-29, -30, 22, bodyColor).setStrokeStyle(2, outlineColor));
+    mouse.add(scene.add.circle(29, -30, 22, bodyColor).setStrokeStyle(2, outlineColor));
+    mouse.add(scene.add.circle(-29, -30, 14, earColor));
+    mouse.add(scene.add.circle(29, -30, 14, earColor));
+  }
+  mouse.add(scene.add.ellipse(0, -4, 80, 76, bodyColor).setStrokeStyle(2, outlineColor));
   mouse.add(scene.add.ellipse(0, 12, 52, 32, COLORS.cream));
-  if (type !== 'decoy') {
+  if (!isDecoy) {
     mouse.add(scene.add.circle(-14, -12, 6, COLORS.mouseEye));
     mouse.add(scene.add.circle(14, -12, 6, COLORS.mouseEye));
     mouse.add(scene.add.circle(-16, -14, 2, 0xffffff));
@@ -35,16 +46,13 @@ export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   const whiskers = scene.add.graphics().lineStyle(2, COLORS.muted, 0.7);
   whiskers.lineBetween(-18, 8, -42, 3).lineBetween(-18, 13, -43, 16);
   whiskers.lineBetween(18, 8, 42, 3).lineBetween(18, 13, 43, 16);
-  if (type === 'decoy' || type === 'friendly') whiskers.lineBetween(0, 10, 0, 14);
+  if (isDecoy || type === 'friendly') whiskers.lineBetween(0, 10, 0, 14);
   else whiskers.lineBetween(0, 10, 0, 17).lineBetween(-5, 17, 5, 17);
   mouse.add(whiskers);
   mouse.add(scene.add.ellipse(-24, 28, 20, 12, COLORS.cream));
   mouse.add(scene.add.ellipse(24, 28, 20, 12, COLORS.cream));
-  if (look !== 'standard') mouse.add(drawLook(scene, type, look, bodyColor));
-  if (type === 'decoy') {
-    mouse.add(makeDecoyExpression(scene));
-    addFlower(mouse, scene);
-  }
+  if (!isDecoy && look !== 'standard') mouse.add(drawLook(scene, type, look, bodyColor));
+  if (isDecoy) mouse.add(makeDecoyExpression(scene));
   if (type === 'friendly') {
     const smile = scene.add.graphics().setName('friendly-smile').lineStyle(2.2, COLORS.mouseEye);
     smile.beginPath().moveTo(-8, 15).lineTo(-5, 18).lineTo(0, 20).lineTo(5, 18).lineTo(8, 15).strokePath();
@@ -61,7 +69,7 @@ function makeDecoyExpression(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
   const face = scene.add.graphics().setName('decoy-expression');
   face.fillStyle(COLORS.mouseEye).fillEllipse(-14, -10, 12, 6).fillEllipse(14, -10, 12, 6);
   face.fillStyle(COLORS.cream).fillCircle(-12, -10.5, 1.25).fillCircle(12, -10.5, 1.25);
-  face.lineStyle(3.2, COLORS.mouseEye).lineBetween(-23, -21, -7, -15).lineBetween(23, -21, 7, -15);
+  face.lineStyle(6, COLORS.mouseEye).lineBetween(-24, -28, -7, -18).lineBetween(24, -28, 7, -18);
   face.lineStyle(2.5, COLORS.mouseEye).beginPath().moveTo(-8, 21).lineTo(-5, 18)
     .lineTo(0, 16).lineTo(5, 18).lineTo(8, 21).strokePath();
   return face;
@@ -81,7 +89,7 @@ function makeNoTouch(scene: Phaser.Scene, x: number, y: number): Phaser.GameObje
   return sign;
 }
 
-function drawLook(scene: Phaser.Scene, type: MouseType, look: Exclude<MouseLook, 'standard'>,
+function drawLook(scene: Phaser.Scene, type: Exclude<MouseType, 'decoy'>, look: Exclude<MouseLook, 'standard'>,
   fur: number): Phaser.GameObjects.Graphics {
   const art = scene.add.graphics().setName('mouse-look');
   const marking = type === 'golden' ? 0xa96e33 : 0x896d5c;
@@ -116,7 +124,7 @@ function drawLook(scene: Phaser.Scene, type: MouseType, look: Exclude<MouseLook,
         art.lineBetween(direction * 39, 10, direction * 31, 13)
           .lineBetween(direction * 37, 17, direction * 29, 17);
       }
-      if (type === 'normal' || type === 'decoy' || type === 'golden') {
+      if (type === 'normal' || type === 'golden') {
         art.fillTriangle(-12, -36, -8, -49, 2, -38).fillTriangle(-7, -39, 6, -50, 9, -36);
       }
       break;
@@ -284,26 +292,6 @@ export function makeShield(scene: Phaser.Scene, x: number, y: number): Phaser.Ga
   shield.fillStyle(COLORS.cream).fillCircle(0, 0, 9);
   shield.fillStyle(COLORS.accent).fillCircle(0, 0, 5);
   return shield;
-}
-
-function addFlower(mouse: Phaser.GameObjects.Container, scene: Phaser.Scene): void {
-  const stem = scene.add.graphics().lineStyle(5, 0x4e9b46, 1)
-    .lineBetween(30, -35, 44, -62);
-  stem.fillStyle(0x64b84f, 1)
-    .fillEllipse(35, -45, 16, 8);
-  mouse.add(stem);
-
-  const centerX = 46, centerY = -69;
-  for (let petal = 0; petal < 6; petal++) {
-    const angle = petal * Math.PI / 3;
-    mouse.add(scene.add.circle(
-      centerX + Math.cos(angle) * 11,
-      centerY + Math.sin(angle) * 11,
-      11,
-      petal % 2 === 0 ? 0xffc928 : 0xff8a35,
-    ).setStrokeStyle(2, 0xfff8e9));
-  }
-  mouse.add(scene.add.circle(centerX, centerY, 8, 0xe84f79).setStrokeStyle(2, 0xfff8e9));
 }
 
 function addStar(mouse: Phaser.GameObjects.Container, scene: Phaser.Scene): void {

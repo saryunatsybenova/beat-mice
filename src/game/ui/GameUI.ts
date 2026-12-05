@@ -12,6 +12,7 @@ import type { RoundResult } from '../roundResult';
 import type { ProgressStore } from '../ProgressStore';
 import type { PersonalTask } from '../personalTasks';
 import type { GardenEvent, GardenEventType } from '../GardenEvents';
+import type { MouseField } from '../MouseField';
 
 interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
@@ -38,7 +39,6 @@ export class GameUI {
   private streakText!: Phaser.GameObjects.Text;
   private taskText!: Phaser.GameObjects.Text;
   private eventTitle!: Phaser.GameObjects.Text;
-  private eventRule!: Phaser.GameObjects.Text;
   private blockGroupText!: Phaser.GameObjects.Text;
   private predictionsText!: Phaser.GameObjects.Text;
   private cloverText!: Phaser.GameObjects.Text;
@@ -62,6 +62,7 @@ export class GameUI {
   private readonly transientEffects = new Set<Phaser.GameObjects.GameObject>();
   private layoutWidth = 960;
   private layoutHeight = 640;
+  private fieldBounds!: MouseField['gardenBounds'];
 
   constructor(private readonly scene: Phaser.Scene, private readonly state: GameState,
     private readonly actions: UIActions, private readonly progress: ProgressStore) {
@@ -89,11 +90,13 @@ export class GameUI {
 
   private getProgress() { return this.progress.snapshot; }
 
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, fieldBounds: MouseField['gardenBounds']): void {
     this.hideDecoyWarning();
-    this.clearTransientEffects();
+    this.clearTransientEffects(this.streakNotice);
     this.layoutWidth = width;
     this.layoutHeight = height;
+    this.fieldBounds = fieldBounds;
+    this.streakNotice?.setPosition(this.fieldNoticeRight, fieldBounds.y + 10);
     this.hud?.destroy();
     this.createHud();
     if (this.uiLayer?.active) {
@@ -134,23 +137,21 @@ export class GameUI {
 
   updateGardenEvent(event?: Readonly<GardenEvent>): void {
     this.eventTitle.setVisible(event !== undefined);
-    this.eventRule.setVisible(event?.status === 'warning');
     if (!event) return;
     const { title, rule } = EVENT_LABELS[event.type];
     const color = EVENT_ACCENTS[event.type].textColor.toString(16).padStart(6, '0');
-    this.eventTitle.setText(event.status === 'active' ? `${title} · ${event.remaining}` : `${title} —`)
+    this.eventTitle.setText(event.status === 'active' ? `${title}\u00a0·\u00a0${event.remaining}` : `${title}\n${rule}`)
       .setColor(`#${color}`);
-    if (event.status === 'warning') this.eventRule.setText(rule);
+  }
+
+  private get fieldNoticeRight(): number {
+    return this.fieldBounds.x + this.fieldBounds.width - 16;
   }
 
   updateTask(task: PersonalTask | undefined, amount: number): void {
     this.taskText.setText(task
       ? amount >= task.goal ? 'Цель достигнута — завершите партию' : `${task.label} · ${amount}/${task.goal}`
       : '').setVisible(task !== undefined && !this.topNotice);
-  }
-
-  get gardenEventLabelPosition() {
-    return { x: this.eventTitle.x + this.eventTitle.width / 2, y: this.eventTitle.y };
   }
 
   updateStreak(): void {
@@ -195,8 +196,8 @@ export class GameUI {
     }
     const label = activated ? `Серия! Очки ×${BALANCE.streakMultiplier}` : 'Серия прервана';
     const color = activated ? '#386135' : COLORS.holeInner;
-    const notice = makeText(this.scene, 16, 119, label, 16, color, 0, 0.5).setDepth(12);
-    notice.setFontStyle('bold');
+    const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 16, color, 1, 0)
+      .setPadding(7, 3).setBackgroundColor('#fff8e9').setFontStyle('bold').setDepth(12);
     this.streakNotice = notice;
     this.transientEffects.add(notice);
     this.scene.tweens.add({
@@ -402,7 +403,7 @@ export class GameUI {
     this.decoyWarning = warning;
     this.transientEffects.add(warning);
     warning.add(panel(this.scene, -width / 2, -24, width, 48, 14, COLORS.cream));
-    warning.add(makeText(this.scene, 0, 0, 'Не трогай мышку с цветком!',
+    warning.add(makeText(this.scene, 0, 0, 'Не нажимай на ложную мышь!',
       Math.min(18, width / 24), COLORS.buttonPressed, 0.5, 0.5));
     this.scene.tweens.add({
       targets: warning, alpha: 0, delay: 500, duration: 500,
@@ -472,12 +473,12 @@ export class GameUI {
     this.hud?.destroy();
   }
 
-  private clearTransientEffects(): void {
+  private clearTransientEffects(keep?: Phaser.GameObjects.GameObject): void {
     for (const effect of this.transientEffects) {
+      if (effect === keep) continue;
       this.scene.tweens.killTweensOf(effect);
       this.destroyTransient(effect);
     }
-    this.transientEffects.clear();
   }
 
   private createHud(): void {
@@ -498,11 +499,16 @@ export class GameUI {
     this.bestScoreText = makeText(this.scene, cardCenter(1), 76,
       progress.bestScore.toLocaleString('ru-RU'), 27, COLORS.ink, 0.5, 0.5);
     const compact = this.layoutHeight === 500;
-    this.coinIndicator = this.scene.add.container(compact ? cardCenter(0) : w / 2, compact ? 94 : 145);
+    const portrait = w === 480;
+    this.coinIndicator = this.scene.add.container(
+      portrait ? cardCenter(0) + 12 : compact ? cardCenter(0) : w / 2,
+      portrait ? 119 : compact ? 94 : 145,
+    );
     const coinLabel = makeText(this.scene, 10, 0, `Следующая поимка +${BALANCE.cheeseCoinBonus}`,
       15, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold');
     this.coinIcon = makeCheeseCoin(this.scene, -coinLabel.width / 2 - 3, 0).setScale(0.3);
     this.coinIndicator.add([this.coinIcon, coinLabel]);
+    if (portrait) this.coinIndicator.setScale(Math.min(1, (cardWidth - 14) / (coinLabel.width + 24)));
     this.hud.add([this.scoreText, this.bestScoreText, this.coinIndicator]);
     this.updateCoin();
     const livesCenter = cardCenter(2);
@@ -519,17 +525,19 @@ export class GameUI {
     }
     this.stageText = makeText(this.scene, w / 2, 119, '', 18, COLORS.muted, 0.5, 0.5);
     this.showStage(this.state.gameStage);
-    this.streakText = makeText(this.scene, w - 16, 119, '', 16, COLORS.ink, 1, 0.5);
-    this.eventTitle = makeText(this.scene, 16, 119, '', 16, COLORS.ink, 0, 0.5)
-      .setFontStyle('bold').setVisible(false);
-    this.eventRule = makeText(this.scene, 16, 131, '', 12, COLORS.ink, 0, 0.5).setVisible(false);
+    this.streakText = makeText(this.scene, this.fieldNoticeRight, 119, '', 16, COLORS.ink, 1, 0.5);
+    const bounds = this.fieldBounds;
+    const eventY = bounds.y + (compact ? -16 : 10);
+    this.eventTitle = makeText(this.scene, bounds.x + 16, eventY, '', 16, COLORS.ink)
+      .setPadding(7, 3).setBackgroundColor('#fff8e9').setAlign('left').setLineSpacing(1)
+      .setWordWrapWidth(bounds.width / 2 - 54).setFontStyle('bold').setVisible(false);
     this.blockGroupText = makeText(this.scene, w / 2, this.layoutHeight - 12, '', 16, COLORS.ink, 0.5, 0.5)
       .setVisible(false);
     this.predictionsText = makeText(this.scene, 16, this.layoutHeight - 12, '', 16, COLORS.ink, 0, 0.5)
       .setFontStyle('bold').setVisible(false);
     this.cloverText = makeText(this.scene, w - 16, this.layoutHeight - 12, '', 16, COLORS.ink, 1, 0.5)
       .setFontStyle('bold').setVisible(false);
-    this.hud.add([this.stageText, this.streakText, this.eventTitle, this.eventRule,
+    this.hud.add([this.stageText, this.streakText, this.eventTitle,
       this.blockGroupText, this.predictionsText, this.cloverText]);
     this.drawHearts();
     this.hud.setVisible(this.state.phase === 'playing' || this.state.phase === 'transition' ||
