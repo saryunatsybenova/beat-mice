@@ -40,6 +40,8 @@ const specialSlot = (type: MouseType): MouseType => type === 'friendly' ? 'decoy
 const HOLE_SOIL_Y = 13;
 const HOLE_SOIL_WIDTH = HOLE_RADIUS * 2 + 8;
 const HOLE_SOIL_HEIGHT = 66;
+const HOLE_SHADOW_Y = 22;
+const HOLE_SHADOW_HEIGHT = 65;
 const FIELD_INSET = 14;
 const FIELD_TOP = 128;
 const FIELD_BOTTOM = 22;
@@ -77,6 +79,10 @@ export class MouseField {
       x: FIELD_INSET, y: FIELD_TOP, width: this.layoutWidth - 2 * FIELD_INSET,
       height: this.layoutHeight - FIELD_TOP - FIELD_BOTTOM, radius: FIELD_RADIUS,
     };
+  }
+
+  get holeVerticalExtent() {
+    return { above: HOLE_SOIL_HEIGHT / 2 - HOLE_SOIL_Y, below: HOLE_SHADOW_Y + HOLE_SHADOW_HEIGHT / 2 };
   }
 
   resize(width: number, height: number): void {
@@ -217,6 +223,7 @@ export class MouseField {
   }
 
   get predictedType(): MouseType | undefined { return this.prediction?.type; }
+  get predictionMarker(): Phaser.GameObjects.Container | undefined { return this.prediction?.marker; }
 
   reserveMouse(requested: MouseType, cloverRemaining = 0, flowerActive = false,
     goldenLimit: number = GARDEN_EVENTS.normalGoldenLimit): void {
@@ -513,7 +520,7 @@ export class MouseField {
       for (let col = 0; col < BALANCE.gridCols; col++) {
         const x = startX + col * spacingX, y = startY + row * spacingY;
         this.holeDecor.add([
-          this.scene.add.ellipse(x, y + 22, HOLE_RADIUS * 2 + 16, 65, COLORS.leaf).setAlpha(0.25),
+          this.scene.add.ellipse(x, y + HOLE_SHADOW_Y, HOLE_RADIUS * 2 + 16, HOLE_SHADOW_HEIGHT, COLORS.leaf).setAlpha(0.25),
           this.scene.add.ellipse(x, y + HOLE_SOIL_Y, HOLE_SOIL_WIDTH, HOLE_SOIL_HEIGHT, COLORS.soil),
           this.scene.add.ellipse(x, y + 9, HOLE_RADIUS * 2, 58, COLORS.holeRim),
           this.scene.add.ellipse(x, y + 7, HOLE_RADIUS * 2 - 12, 43, COLORS.holeInner),

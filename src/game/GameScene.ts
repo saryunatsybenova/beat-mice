@@ -87,7 +87,7 @@ export class GameScene extends Phaser.Scene {
     this.field = new MouseField(this, hole => this.tryPendingFieldActions(hole),
       (hole, predicted, convertedByClover) => this.handleMouseAppeared(hole, predicted, convertedByClover),
       (hole, losesLife) => this.handleMouseExpired(hole, losesLife));
-    this.visitors = new GardenVisitors(this);
+    this.visitors = new GardenVisitors(this, this.field);
     this.eventEffects = new GardenEventEffects(this);
     this.decor = new GardenDecor(this);
     this.ui = new GameUI(this, this.state, {
@@ -125,11 +125,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private layout(): void {
-    const { width, height, compact } = this.frameGame();
+    const { width, height } = this.frameGame();
     this.field.resize(width, height);
     this.refreshGardenDecor();
     this.eventEffects.resize(this.field.gardenBounds);
-    this.visitors.resize(this.field.gardenBounds, this.field.holes[0].y, this.field.holes[BALANCE.gridCols].y, compact);
+    this.visitors.resize(this.field.gardenBounds);
     this.ui.resize(width, height, this.field.gardenBounds);
     this.updateBlockIndicators();
     this.ui.updatePredictions(this.predictionsRemaining);
@@ -154,7 +154,7 @@ export class GameScene extends Phaser.Scene {
       .setZoom(zoom * displayScale.x, zoom * displayScale.y)
       .centerOn(width / 2, height / 2);
     this.ui.positionPauseButton((gameHeight - height * zoom) / 2 + 6, (screenWidth - width * zoom) / 2 + 12);
-    return { width, height, compact };
+    return { width, height };
   }
 
   private refreshGardenDecor(): void {

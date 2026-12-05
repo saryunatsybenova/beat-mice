@@ -1,38 +1,35 @@
 import Phaser from 'phaser';
 import type { GameStage } from './GameState';
+import type { MouseField } from './MouseField';
 import { GARDEN_VISITORS as SETTINGS } from './settings';
 import { COLORS } from './theme';
 
 type VisitorType = typeof SETTINGS.typesByStage[3][number];
-type FieldBounds = { x: number; y: number; width: number; height: number; radius: number };
+type FieldBounds = MouseField['gardenBounds'];
+type Route = { y: number; scale: number };
+type Extent = { side: number; above: number; below: number };
 type VisitorArt = {
   object: Phaser.GameObjects.Container;
   animate: (elapsed: number, progress: number) => void;
 };
 
-/** Декоративный слой между травой и норами. Движение идёт только в игровых кадрах. */
+/** Декоративный слой над травой и краями нор, под игровыми целями. */
 export class GardenVisitors {
   // Собственный генератор сохраняет последовательность бросков мышей и предметов.
   private readonly random = new Phaser.Math.RandomDataGenerator([String(performance.now())]);
   private dueAt?: number;
-  private active?: VisitorArt & { type: VisitorType; direction: number; elapsed: number };
+  private active?: VisitorArt & { type: VisitorType; direction: number; elapsed: number; route?: Route };
   private bounds!: FieldBounds;
-  private flightY = 0;
-  private compact = false;
-  private clip?: Phaser.GameObjects.Graphics;
-  private webglMask?: Phaser.Filters.Mask;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly field: MouseField) {}
 
   startCounting(appearances: number): void {
     this.dueAt = appearances + SETTINGS.firstWaitAppearances;
   }
 
-  resize(bounds: FieldBounds, firstRowY: number, secondRowY: number, compact: boolean): void {
+  resize(bounds: FieldBounds): void {
     this.bounds = bounds;
-    this.flightY = (firstRowY + secondRowY) / 2;
-    this.compact = compact;
-    this.updateClip();
+    if (this.active) this.active.route = this.findRoute(this.active.type, this.active.direction);
     this.position();
   }
 
@@ -42,8 +39,12 @@ export class GardenVisitors {
       // Проверяем готовность в игровом кадре, чтобы переход фазы мог её отложить.
       const types = SETTINGS.typesByStage[stage];
       if (canEnter && types.length && this.dueAt !== undefined && appearances >= this.dueAt) {
-        this.enter(types[this.random.between(0, types.length - 1)]);
+        if (!this.enter(types[this.random.between(0, types.length - 1)])) this.scheduleNext(appearances);
       }
+      return;
+    }
+    if (!active.route) {
+      this.scheduleNext(appearances);
       return;
     }
     if (!active.object.visible) {
@@ -52,9 +53,7 @@ export class GardenVisitors {
     }
     active.elapsed += delta;
     if (active.elapsed >= SETTINGS[active.type].durationMs) {
-      this.clear();
-      const { min, max } = SETTINGS.nextWaitAppearances;
-      this.dueAt = appearances + this.random.between(min, max);
+      this.scheduleNext(appearances);
     } else {
       this.position();
     }
@@ -66,56 +65,99 @@ export class GardenVisitors {
 
   clear(): void {
     this.dueAt = undefined;
-    this.active?.object.clearMask(true).destroy();
+    this.active?.object.destroy();
     this.active = undefined;
-    this.webglMask = undefined;
-    this.clip?.destroy();
-    this.clip = undefined;
   }
 
-  private enter(type: VisitorType): void {
-    const art = type === 'butterfly' ? makeButterfly(this.scene)
-      : type === 'hedgehog' ? makeHedgehog(this.scene) : makeCat(this.scene);
+  private scheduleNext(appearances: number): void {
+    this.clear();
+    const { min, max } = SETTINGS.nextWaitAppearances;
+    this.dueAt = appearances + this.random.between(min, max);
+  }
+
+  private enter(type: VisitorType): boolean {
+    const direction = this.random.between(0, 1) === 0 ? -1 : 1;
+    const route = this.findRoute(type, direction);
+    if (!route) return false;
+    const art = VISITOR_ART[type](this.scene);
     const { object } = art;
-    object.setDepth(-6).setName(type);
-    this.active = { ...art, type, direction: this.random.between(0, 1) === 0 ? -1 : 1, elapsed: 0 };
+    object.setDepth(-4).setName(type);
+    this.active = { ...art, type, direction, elapsed: 0, route };
     this.dueAt = undefined;
-
-    this.clip = this.scene.make.graphics({}, false);
-    if (this.scene.renderer.type === Phaser.WEBGL) {
-      this.webglMask = object.enableFilters().filters!.external.addMask(this.clip);
-      this.webglMask.autoUpdate = false;
-    } else {
-      object.setMask(this.clip.createGeometryMask());
-    }
-    this.updateClip();
     this.position();
+    return true;
   }
 
-  private updateClip(): void {
-    const { x, y, width, height, radius } = this.bounds;
-    this.clip?.clear().fillStyle(0xffffff).fillRoundedRect(x, y, width, height, radius);
-    if (this.webglMask) this.webglMask.needsUpdate = true;
+  private findRoute(type: VisitorType, direction: number): Route | undefined {
+    const { holes, holeVerticalExtent } = this.field;
+    const extent = SETTINGS[type].extent;
+    const rows = [...new Set(holes.map(hole => hole.y))].sort((a, b) => a - b);
+    const lanes = rows.slice(1).map((next, index) => {
+      const top = rows[index] + holeVerticalExtent.below + SETTINGS.routePadding;
+      const bottom = next - holeVerticalExtent.above - SETTINGS.routePadding;
+      return { top, bottom, maxScale: (bottom - top) / (extent.above + extent.below) };
+    });
+    if (direction < 0) lanes.reverse();
+    const lane = lanes.find(({ maxScale }) => maxScale >= 1)
+      ?? lanes.find(({ maxScale }) => maxScale >= SETTINGS.minRouteScale);
+    if (!lane) return;
+    const scale = Math.min(1, lane.maxScale);
+    return { y: (lane.top + lane.bottom + (extent.above - extent.below) * scale) / 2, scale };
   }
 
   private position(): void {
     const active = this.active;
     if (!active) return;
-    const { object, type, direction, elapsed } = active;
-    const { x, y, width, height } = this.bounds;
+    const { object, type, direction, elapsed, route } = active;
+    if (!route) {
+      object.setVisible(false);
+      return;
+    }
+    const { x, width } = this.bounds;
     const progress = elapsed / SETTINGS[type].durationMs;
     const travel = direction > 0 ? progress : 1 - progress;
-    const centerX = x - SETTINGS.entryMargin + travel * (width + 2 * SETTINGS.entryMargin);
-    const { waveHeight, waves } = SETTINGS.butterfly;
-    const wave = progress * waves * Math.PI * 2;
-    const centerY = type === 'butterfly' ? this.flightY + Math.sin(wave) * waveHeight
-      : y + height - SETTINGS.bottomInset;
-    const scale = this.compact && type !== 'butterfly' ? SETTINGS.compactWalkerScale : 1;
+    const { y: centerY, scale } = route;
+    const { entryMargin } = SETTINGS;
+    const centerX = x - entryMargin + travel * (width + 2 * entryMargin);
+    const extent = SETTINGS[type].extent;
+    const alpha = Math.min(this.edgeAlpha(centerX, centerY, extent, scale), this.targetAlpha(centerX, centerY, extent, scale));
     object.setPosition(centerX, centerY).setScale(direction * scale, scale)
-      .setRotation(type === 'butterfly' ? direction * Math.cos(wave) * 0.15 : 0);
+      .setAlpha(alpha);
     active.animate(elapsed, progress);
   }
+
+  private edgeAlpha(centerX: number, centerY: number, { side, above, below }: Extent, scale: number): number {
+    const { x, y, width, height, radius } = this.bounds;
+    const crossMargin = Math.min(centerY - y - above * scale, y + height - centerY - below * scale);
+    // У закруглённого края учитываем ближайший к нему угол габаритов фигуры.
+    const corner = Math.max(0, radius - crossMargin);
+    const inset = radius - Math.sqrt(Math.max(0, radius ** 2 - corner ** 2));
+    const distance = Math.min(centerX - x, x + width - centerX) - side * scale;
+    return Phaser.Math.Clamp((distance - inset) / SETTINGS.edgeFadeDistance, 0, 1);
+  }
+
+  private targetAlpha(x: number, y: number, extent: Extent, scale: number): number {
+    let gap: number = SETTINGS.targetFadeDistance;
+    const check = (target: Phaser.GameObjects.Container | null | undefined, area: Extent) => {
+      if (!target?.visible || target.alpha === 0) return;
+      const dx = Math.abs(x - target.x) - extent.side * scale - area.side * Math.abs(target.scaleX);
+      const dy = Math.max(target.y - area.above * target.scaleY - (y + extent.below * scale),
+        y - extent.above * scale - (target.y + area.below * target.scaleY));
+      gap = Math.min(gap, Math.max(dx, dy));
+    };
+    const areas = SETTINGS.targetExtents;
+    for (const hole of this.field.holes) {
+      check(hole.mouse, areas.mouse);
+      check(hole.item, areas.item);
+      check(hole.cover, areas.cover);
+      for (const fading of hole.fadingObjects) check(fading, areas.fading);
+    }
+    check(this.field.predictionMarker, areas.prediction);
+    return Phaser.Math.Clamp(gap / SETTINGS.targetFadeDistance, 0, 1);
+  }
 }
+
+const VISITOR_ART = { butterfly: makeButterfly, hedgehog: makeHedgehog, cat: makeCat, koala: makeKoala };
 
 function makeButterfly(scene: Phaser.Scene): VisitorArt {
   const object = scene.add.container();
@@ -200,5 +242,40 @@ function makeCat(scene: Phaser.Scene): VisitorArt {
       if (turn > 0 && turn < 1) glance = Math.sin(turn * Math.PI);
     }
     head.setRotation(-0.46 * glance).setScale(1 - 0.15 * glance, 1);
+  } };
+}
+
+function makeKoala(scene: Phaser.Scene): VisitorArt {
+  const object = scene.add.container();
+  const body = scene.add.container();
+  const fur = 0x92969d, darkFur = 0x6e747b, earFur = 0xd4c5c6;
+  const paws = [-12, 12].map(x => scene.add.ellipse(x, 6, 12, 9, darkFur));
+  const ears = [-1, 1].flatMap(side => {
+    const x = side * 19 + 3;
+    return [
+      scene.add.circle(x, -22, 12, fur).setStrokeStyle(1.5, darkFur),
+      scene.add.circle(x + side * 8, -27, 4, fur),
+      scene.add.circle(x + side * 9, -19, 3.5, fur),
+      scene.add.circle(x, -22, 7.5, earFur),
+    ];
+  });
+  body.add([
+    ...paws,
+    scene.add.ellipse(-4, 0, 37, 22, fur),
+    scene.add.ellipse(6, 4, 18, 12, 0xd3cfc5),
+    ...ears,
+    scene.add.ellipse(3, -17, 36, 30, fur).setStrokeStyle(1.5, darkFur),
+    scene.add.ellipse(5, -12, 24, 16, 0xd3cfc5),
+    scene.add.circle(-5, -19, 2.4, COLORS.ink),
+    scene.add.circle(14, -19, 2.4, COLORS.ink),
+    scene.add.ellipse(6, -15, 9, 14, 0x3e3a40),
+    scene.add.ellipse(4.5, -18, 2.4, 3.5, 0x82818b),
+  ]);
+  object.add([scene.add.ellipse(0, 8, 50, 10, COLORS.holeInner, 0.16), body]);
+  return { object, animate: elapsed => {
+    const step = Math.sin(elapsed * 2 * Math.PI / SETTINGS.koala.stepMs);
+    paws[0].x = -12 + 4 * step;
+    paws[1].x = 12 - 4 * step;
+    body.y = -2 * Math.abs(step);
   } };
 }

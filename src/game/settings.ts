@@ -82,16 +82,29 @@ export const GARDEN_VISITORS = {
   typesByStage: {
     1: [],
     2: ['butterfly'],
-    3: ['butterfly', 'hedgehog', 'cat'],
-    4: ['butterfly', 'hedgehog', 'cat'],
-    5: ['butterfly', 'hedgehog', 'cat'],
+    3: ['butterfly', 'hedgehog', 'cat', 'koala'],
+    4: ['butterfly', 'hedgehog', 'cat', 'koala'],
+    5: ['butterfly', 'hedgehog', 'cat', 'koala'],
   },
-  compactWalkerScale: 0.8,
-  bottomInset: 13,
+  minRouteScale: 0.68,
   entryMargin: 66,
-  butterfly: { durationMs: 4_500, waveHeight: 9, waves: 2.5, flapMs: 180 },
-  hedgehog: { durationMs: 3_400, stepMs: 155 },
-  cat: { durationMs: 6_500, stepMs: 340, glanceAt: [0.34, 0.71], glanceDuration: 0.13 },
+  edgeFadeDistance: 16,
+  targetFadeDistance: 12,
+  routePadding: 4,
+  // Габариты целей от их точки привязки при масштабе 1, с учётом счётчиков.
+  targetExtents: {
+    mouse: { side: 65, above: 88, below: 35 },
+    item: { side: 47, above: 35, below: 50 },
+    cover: { side: 59, above: 22, below: 38 },
+    prediction: { side: 22, above: 22, below: 22 },
+    fading: { side: 65, above: 88, below: 50 },
+  },
+  // Габариты включают движение крыльев, шаги, хвост и тень.
+  butterfly: { durationMs: 4_500, flapMs: 180, extent: { side: 24, above: 23, below: 23 } },
+  hedgehog: { durationMs: 3_400, stepMs: 155, extent: { side: 31, above: 31, below: 13 } },
+  cat: { durationMs: 6_500, stepMs: 340, glanceAt: [0.34, 0.71], glanceDuration: 0.13,
+    extent: { side: 55, above: 36, below: 15 } },
+  koala: { durationMs: 5_200, stepMs: 260, extent: { side: 36, above: 38, below: 15 } },
 } as const;
 
 export const GARDEN_EVENTS = {
