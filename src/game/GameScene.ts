@@ -10,7 +10,7 @@ import { GameUI } from './ui/GameUI';
 import { availableItems, drawUsefulItem } from './itemBalance';
 import { t } from './localization';
 import { BALANCE, GARDEN_EVENTS, GARDEN_EVENT_EFFECTS, GARDEN_REWARDS } from './settings';
-import { COLORS } from './theme';
+import { COLORS, getThemeColors } from './theme';
 import { ProgressStore } from './ProgressStore';
 import type { PartyTask } from './personalTasks';
 import type { MouseType } from './visuals';
@@ -98,6 +98,11 @@ export class GameScene extends Phaser.Scene {
       restart: () => this.restartAfterDefeat(),
       menu: () => this.scene.restart({}),
       refreshDecor: () => this.refreshGardenDecor(),
+      refreshTheme: () => {
+        this.game.config.backgroundColor.setFromRGB(Phaser.Display.Color.IntegerToRGB(getThemeColors().ground));
+        this.visitors.clear();
+        this.layout();
+      },
       soundEnabled: () => this.soundEnabled,
       toggleSound: () => this.toggleSound(),
     }, this.progress);
@@ -349,7 +354,7 @@ export class GameScene extends Phaser.Scene {
     this.ui.updateScore(newRecord);
     const label = reward.coinBonus > 0
       ? `+${reward.points - reward.coinBonus} +${reward.coinBonus}` : `+${reward.points}`;
-    this.ui.feedback(hole.x, hole.y, label, COLORS.buttonPressed);
+    this.ui.feedback(hole.x, hole.y, label, getThemeColors().buttonPressed);
     if (reward.coinBonus > 0) this.ui.showCoinSpent();
     this.field.clearMouse(hole, true);
     this.playMouseSound('caught');
@@ -606,7 +611,7 @@ export class GameScene extends Phaser.Scene {
     if (firstHole && group.expiresAt === undefined) {
       group.expiresAt = this.mouseAppearances + BALANCE.cheeseBlockAppearances;
       if (group.target === BALANCE.cheeseBlockedHoles.cheese) {
-        this.ui.feedback(firstHole.x, firstHole.y, t('holeBlocked'), COLORS.buttonPressed);
+        this.ui.feedback(firstHole.x, firstHole.y, t('holeBlocked'), getThemeColors().buttonPressed);
       }
     }
     this.updateBlockIndicators();

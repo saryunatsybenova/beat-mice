@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameStage, GameState, TransitionStage } from '../GameState';
 import { BALANCE, GARDEN_REWARDS, MOUSE_LOOKS } from '../settings';
-import { COLORS, EVENT_ACCENTS, ANIMATION } from '../theme';
+import { COLORS, EVENT_ACCENTS, ANIMATION, getTheme, getThemeColors, selectTheme, THEMES } from '../theme';
 import { makeCheeseCoin, makeMagicFlower, makeShield } from '../visuals';
 import { panel, makeText } from './widgets';
 import { Legend } from './Legend';
@@ -18,14 +18,11 @@ import { formatNumber, getLanguage, LANGUAGES, selectLanguage, t, type Language 
 
 interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
-  restart: () => void; menu: () => void; refreshDecor: () => void;
+  restart: () => void; menu: () => void; refreshDecor: () => void; refreshTheme: () => void;
   soundEnabled: () => boolean; toggleSound: () => void;
 }
 
 const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5: '#874a38' } as const;
-const HUD_GREEN = '#334e2b';
-const HUD_STAGE_COLORS = { 1: HUD_GREEN, 2: '#74411f', 3: '#365730', 4: '#593659', 5: '#6d3427' } as const;
-const STREAK_COLOR = '#244622';
 
 /** HUD, всплывающие подсказки и экраны. Не изменяет игровые правила. */
 export class GameUI {
@@ -122,7 +119,7 @@ export class GameUI {
   }
 
   showStage(stage: GameStage): void {
-    this.stageText.setText(t(stage === 4 ? 'phaseFour' : 'phase', { stage })).setColor(HUD_STAGE_COLORS[stage]);
+    this.stageText.setText(t(stage === 4 ? 'phaseFour' : 'phase', { stage })).setColor(getThemeColors().stage[stage - 1]);
   }
 
   updateGardenEvent(event?: Readonly<GardenEvent>): void {
@@ -191,7 +188,7 @@ export class GameUI {
       this.destroyTransient(this.bigCheeseNotice);
     }
     const notice = makeText(this.scene, this.layoutWidth / 2, this.layoutHeight - 32,
-      t('bigCheeseNotice'), 17, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
+      t('bigCheeseNotice'), 17, getThemeColors().holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
     this.bigCheeseNotice = notice;
     this.transientEffects.add(notice);
     this.scene.tweens.add({
@@ -207,7 +204,7 @@ export class GameUI {
       this.destroyTransient(this.streakNotice);
     }
     const label = activated ? t('streakBonus', { multiplier: BALANCE.streakMultiplier }) : t('streakBroken');
-    const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 17, STREAK_COLOR, 1, 0)
+    const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 17, getThemeColors().streak, 1, 0)
       .setFontStyle('bold').setDepth(12);
     this.streakNotice = notice;
     this.transientEffects.add(notice);
@@ -223,13 +220,14 @@ export class GameUI {
     const w = this.layoutWidth, h = this.layoutHeight;
     const centerY = h / 2 + 28;
     const layer = this.scene.add.container(0, 0).setDepth(5);
-    const tint = stage === 5 ? COLORS.phase5Tint : stage === 4 ? COLORS.phase4Tint : COLORS.phase2Tint;
+    const palette = getThemeColors();
+    const tint = stage === 5 ? palette.phase5Tint : stage === 4 ? palette.phase4Tint : palette.phase2Tint;
     const wave = this.scene.add.graphics()
       .lineStyle(5, tint, 0.28)
       .strokeCircle(w / 2, centerY, Math.min(42, w * 0.09));
     const titleSize = Math.min(42, w * 0.09);
     const title = makeText(this.scene, w / 2, centerY - (stage === 3 ? 0 : 18), t('phase', { stage }), titleSize,
-      stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
+      getTheme() === 'winter' ? palette.stage[stage - 1] : stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
     const labels = [title];
     if (stage !== 3) {
       labels.push(makeText(this.scene, w / 2, centerY + 28, t(`phaseSubtitle.${stage}`),
@@ -298,10 +296,10 @@ export class GameUI {
         restoredHeart.setScale(1);
         this.scene.tweens.add({ targets: restoredHeart, scale: 1.55, duration: 150, yoyo: true });
       }
-      this.feedback(x, y, t('lifeRestored'), COLORS.buttonPressed);
+      this.feedback(x, y, t('lifeRestored'), getThemeColors().buttonPressed);
       return;
     }
-    this.feedback(x, y, t('livesFull'), COLORS.buttonPressed);
+    this.feedback(x, y, t('livesFull'), getThemeColors().buttonPressed);
   }
 
   updateShield(): void {
@@ -397,7 +395,7 @@ export class GameUI {
       this.scene.tweens.killTweensOf(this.topNotice);
       this.destroyTransient(this.topNotice);
     }
-    const notice = makeText(this.scene, this.layoutWidth / 2, 9, label, 15, COLORS.ink, 0.5, 0.5)
+    const notice = makeText(this.scene, this.layoutWidth / 2, 9, label, 15, getThemeColors().ink, 0.5, 0.5)
       .setFontStyle('bold').setDepth(12);
     this.topNotice = notice;
     this.taskText.setVisible(false);
@@ -414,9 +412,9 @@ export class GameUI {
     const warning = this.scene.add.container(this.layoutWidth / 2, 166).setDepth(22);
     this.decoyWarning = warning;
     this.transientEffects.add(warning);
-    warning.add(panel(this.scene, -width / 2, -24, width, 48, 14, COLORS.cream));
+    warning.add(panel(this.scene, -width / 2, -24, width, 48, 14, getThemeColors().cream));
     warning.add(makeText(this.scene, 0, 0, t('decoyWarning'),
-      Math.min(18, width / 24), COLORS.buttonPressed, 0.5, 0.5));
+      Math.min(18, width / 24), getThemeColors().buttonPressed, 0.5, 0.5));
     this.scene.tweens.add({
       targets: warning, alpha: 0, delay: 500, duration: 500,
       onComplete: () => this.destroyTransient(warning),
@@ -426,9 +424,9 @@ export class GameUI {
   showHelmetHint(x: number, y: number): void {
     const width = Math.min(280, this.layoutWidth - 32);
     const hint = this.scene.add.container(x, Math.max(148, y - 82)).setDepth(22);
-    hint.add(panel(this.scene, -width / 2, -22, width, 44, 13, COLORS.cream));
+    hint.add(panel(this.scene, -width / 2, -22, width, 44, 13, getThemeColors().cream));
     hint.add(makeText(this.scene, 0, 0, t('helmetHint'),
-      Math.min(17, width / 17), COLORS.buttonPressed, 0.5, 0.5));
+      Math.min(17, width / 17), getThemeColors().buttonPressed, 0.5, 0.5));
     this.transientEffects.add(hint);
     this.scene.tweens.add({
       targets: hint, alpha: 0, delay: 500, duration: 450,
@@ -500,17 +498,17 @@ export class GameUI {
     const cardWidth = (w - 48) / labels.length;
     const cardCenter = (i: number) => 16 + i * (cardWidth + 8) + cardWidth / 2;
     this.hud = this.scene.add.container(0, 0).setDepth(10);
-    this.taskText = this.makeHudText(w / 2, 9, '', 16, HUD_GREEN);
+    this.taskText = this.makeHudText(w / 2, 9, '', 16, getThemeColors().hud);
     this.hud.add(this.taskText);
     this.hearts = [];
     for (const [i, label] of labels.entries()) {
       this.hud.add(panel(this.scene, cardCenter(i) - cardWidth / 2, 21, cardWidth, 85, 20));
-      this.hud.add(this.makeHudText(cardCenter(i), 40, label, 15, COLORS.ink));
+      this.hud.add(this.makeHudText(cardCenter(i), 40, label, 15, getThemeColors().ink));
     }
-    this.scoreText = this.makeHudText(cardCenter(0), 76, formatNumber(this.state.score), 36, HUD_GREEN);
+    this.scoreText = this.makeHudText(cardCenter(0), 76, formatNumber(this.state.score), 36, getThemeColors().hud);
     const progress = this.getProgress();
     this.bestScoreText = this.makeHudText(cardCenter(1), 76,
-      formatNumber(progress.bestScore), 32, HUD_GREEN);
+      formatNumber(progress.bestScore), 32, getThemeColors().hud);
     const compact = this.layoutHeight === 500;
     const portrait = w === 480;
     this.coinIndicator = this.scene.add.container(
@@ -518,7 +516,7 @@ export class GameUI {
       portrait ? 119 : compact ? 94 : 145,
     );
     const coinLabel = makeText(this.scene, 10, 0, t('coinCounter', { bonus: BALANCE.cheeseCoinBonus }),
-      15, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold');
+      15, getThemeColors().holeInner, 0.5, 0.5).setFontStyle('bold');
     this.coinIcon = makeCheeseCoin(this.scene, -coinLabel.width / 2 - 3, 0).setScale(0.3);
     this.coinIndicator.add([this.coinIcon, coinLabel]);
     if (portrait) this.coinIndicator.setScale(Math.min(1, (cardWidth - 14) / (coinLabel.width + 24)));
@@ -536,18 +534,18 @@ export class GameUI {
       this.hearts.push(heart);
       this.hud.add(heart);
     }
-    this.stageText = this.makeHudText(w / 2, 117, '', 18, HUD_GREEN);
+    this.stageText = this.makeHudText(w / 2, 117, '', 18, getThemeColors().hud);
     this.showStage(this.state.gameStage);
-    this.streakText = makeText(this.scene, this.fieldNoticeRight, 119, '', portrait ? 15 : 16, STREAK_COLOR, 1, 0.5)
+    this.streakText = makeText(this.scene, this.fieldNoticeRight, 119, '', portrait ? 15 : 16, getThemeColors().streak, 1, 0.5)
       .setFontStyle('bold');
     const bounds = this.fieldBounds;
-    this.eventCornerText = makeText(this.scene, bounds.x + 16, bounds.y + 10, '', 17, COLORS.ink)
+    this.eventCornerText = makeText(this.scene, bounds.x + 16, bounds.y + 10, '', 17, getThemeColors().ink)
       .setFontStyle('bold').setVisible(false);
-    this.blockGroupText = makeText(this.scene, w / 2, this.layoutHeight - 12, '', 16, COLORS.ink, 0.5, 0.5)
+    this.blockGroupText = makeText(this.scene, w / 2, this.layoutHeight - 12, '', 16, getThemeColors().ink, 0.5, 0.5)
       .setVisible(false);
-    this.predictionsText = makeText(this.scene, 16, this.layoutHeight - 12, '', 16, COLORS.ink, 0, 0.5)
+    this.predictionsText = makeText(this.scene, 16, this.layoutHeight - 12, '', 16, getThemeColors().ink, 0, 0.5)
       .setFontStyle('bold').setVisible(false);
-    this.cloverText = makeText(this.scene, w - 16, this.layoutHeight - 12, '', 16, COLORS.ink, 1, 0.5)
+    this.cloverText = makeText(this.scene, w - 16, this.layoutHeight - 12, '', 16, getThemeColors().ink, 1, 0.5)
       .setFontStyle('bold').setVisible(false);
     this.hud.add([this.stageText, this.streakText, this.eventCornerText,
       this.blockGroupText, this.predictionsText, this.cloverText]);
@@ -566,7 +564,7 @@ export class GameUI {
 
   private drawHearts(): void {
     this.hearts.forEach((heart, i) => {
-      heart.clear().fillStyle(i < this.state.lives ? COLORS.pink : COLORS.emptyHeart);
+      heart.clear().fillStyle(i < this.state.lives ? COLORS.pink : getThemeColors().emptyHeart);
       heart.fillCircle(-5, -3, 6).fillCircle(5, -3, 6).fillTriangle(-11, -1, 11, -1, 0, 12);
     });
   }
@@ -579,7 +577,7 @@ export class GameUI {
   }
 
   private showNewRecord(): void {
-    const text = makeText(this.scene, 20, 148, t('newRecord'), 20, COLORS.buttonPressed, 0, 0.5)
+    const text = makeText(this.scene, 20, 148, t('newRecord'), 20, getThemeColors().buttonPressed, 0, 0.5)
       .setDepth(20);
     this.transientEffects.add(text);
     this.scene.tweens.add({
@@ -626,6 +624,9 @@ export class GameUI {
               aria-pressed="${id === getLanguage()}">${name}</button>`).join('')}
           </div>
           <button type="button" class="game-menu-sound"></button>
+          <div class="game-menu-theme" role="group" aria-label="${t('theme')}">
+            ${THEMES.map(id => `<button type="button" data-season="${id}" aria-pressed="${id === getTheme()}">${t(`theme.${id}`)}</button>`).join('')}
+          </div>
         </div>
         <div class="game-menu-art"></div>
         <h1 id="game-menu-title">${t('gameTitle')}</h1>
@@ -644,6 +645,19 @@ export class GameUI {
       </section>`;
     for (const { id } of LANGUAGES) {
       menu.querySelector(`[data-language="${id}"]`)!.addEventListener('click', () => this.changeLanguage(id));
+    }
+    for (const id of THEMES) {
+      const option = menu.querySelector(`[data-season="${id}"]`)!;
+      option.addEventListener('click', () => {
+        if (getTheme() === id) return;
+        selectTheme(id);
+        this.garden?.destroy();
+        this.garden = undefined;
+        this.actions.refreshTheme();
+        for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-season]')) {
+          button.setAttribute('aria-pressed', String(button.dataset.season === id));
+        }
+      });
     }
     const sound = menu.querySelector<HTMLButtonElement>('.game-menu-sound')!;
     const updateSound = () => { sound.textContent = t(this.actions.soundEnabled() ? 'soundOn' : 'soundOff'); };

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
+import { getThemeColors } from './theme';
 
 const MAX_RENDER_PIXEL_RATIO = 2;
 
@@ -9,7 +10,7 @@ export function createGame(parent: string): Phaser.Game {
     parent,
     width: 960,
     height: 640,
-    backgroundColor: '#c7dfa3',
+    backgroundColor: getThemeColors().ground,
     scene: [GameScene],
     scale: {
       mode: Phaser.Scale.NONE,

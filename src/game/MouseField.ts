@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE, GARDEN_EVENTS } from './settings';
-import { COLORS, EVENT_ACCENTS, ANIMATION, CELL_SIZE, HOLE_RADIUS } from './theme';
+import { COLORS, getTheme, getThemeColors, EVENT_ACCENTS, ANIMATION, CELL_SIZE, HOLE_RADIUS } from './theme';
 import { makeText, panel } from './ui/widgets';
 import { makeMouse, makePredictionMarker, makeUsefulItem, type MouseType, type UsefulItemType } from './visuals';
 import type { GameStage } from './GameState';
@@ -480,13 +480,30 @@ export class MouseField {
   private createGround(): void {
     const w = this.layoutWidth, h = this.layoutHeight;
     const { x, y, width, height, radius } = this.gardenBounds;
+    const palette = getThemeColors();
     this.ground = this.scene.add.container(0, 0).setDepth(-10);
-    this.ground.add(this.scene.add.rectangle(w / 2, h / 2, w * 3, h * 3, COLORS.ground));
-    this.ground.add(panel(this.scene, x, y, width, height, radius, COLORS.grass));
+    this.ground.add(this.scene.add.rectangle(w / 2, h / 2, w * 3, h * 3, palette.ground));
+    this.ground.add(panel(this.scene, x, y, width, height, radius, palette.grass));
     this.phaseTint = this.scene.add.graphics();
     this.ground.add(this.phaseTint);
     this.eventRim = this.scene.add.graphics();
     this.ground.add(this.eventRim);
+    if (getTheme() === 'winter') {
+      const snow = this.scene.add.graphics();
+      for (let i = 0; i < 6; i++) {
+        const px = i % 2 ? x + width - 25 : x + 25;
+        const py = y + 40 + Math.floor(i / 2) * (height - 75) / 2;
+        snow.fillStyle(0xd0e6f3).fillEllipse(px, py + 4, 42, 17)
+          .fillStyle(0xfbfeff).fillEllipse(px - 5, py, 30, 16).fillEllipse(px + 8, py + 1, 23, 12);
+      }
+      for (let i = 0; i < 22; i++) {
+        const offset = 12 + i * 31 % 20;
+        const py = y + 28 + i * 47 % (height - 56);
+        snow.fillStyle(0xaccfe4, 0.6).fillCircle(i % 2 ? x + width - offset : x + offset, py, 1 + i % 3);
+      }
+      this.ground.add(snow);
+      return;
+    }
     const grass = this.scene.add.graphics().lineStyle(2, COLORS.leaf, 0.3);
     for (let i = 0; i < 42; i++) {
       const x = 28 + ((i * 137) % (w - 56));
@@ -510,6 +527,7 @@ export class MouseField {
   }
 
   private createHoles(): void {
+    const palette = getThemeColors();
     const portrait = this.layoutWidth === 480;
     const spacingX = portrait ? 144 : CELL_SIZE;
     const spacingY = portrait ? 184 : this.layoutHeight === 500 ? 120 : 164;
@@ -520,10 +538,10 @@ export class MouseField {
       for (let col = 0; col < BALANCE.gridCols; col++) {
         const x = startX + col * spacingX, y = startY + row * spacingY;
         this.holeDecor.add([
-          this.scene.add.ellipse(x, y + HOLE_SHADOW_Y, HOLE_RADIUS * 2 + 16, HOLE_SHADOW_HEIGHT, COLORS.leaf).setAlpha(0.25),
-          this.scene.add.ellipse(x, y + HOLE_SOIL_Y, HOLE_SOIL_WIDTH, HOLE_SOIL_HEIGHT, COLORS.soil),
-          this.scene.add.ellipse(x, y + 9, HOLE_RADIUS * 2, 58, COLORS.holeRim),
-          this.scene.add.ellipse(x, y + 7, HOLE_RADIUS * 2 - 12, 43, COLORS.holeInner),
+          this.scene.add.ellipse(x, y + HOLE_SHADOW_Y, HOLE_RADIUS * 2 + 16, HOLE_SHADOW_HEIGHT, palette.leaf).setAlpha(0.25),
+          this.scene.add.ellipse(x, y + HOLE_SOIL_Y, HOLE_SOIL_WIDTH, HOLE_SOIL_HEIGHT, palette.soil),
+          this.scene.add.ellipse(x, y + 9, HOLE_RADIUS * 2, 58, palette.holeRim),
+          this.scene.add.ellipse(x, y + 7, HOLE_RADIUS * 2 - 12, 43, palette.holeInner),
         ]);
         const index = row * BALANCE.gridCols + col;
         if (this.holes[index]) {
@@ -543,7 +561,8 @@ export class MouseField {
 
   private applyStageTint(): void {
     const { x, y, width, height, radius } = this.gardenBounds;
-    const tint = this.gameStage === 5 ? COLORS.phase5Tint : this.gameStage === 4 ? COLORS.phase4Tint : COLORS.phase2Tint;
+    const { phase5Tint, phase4Tint, phase2Tint } = getThemeColors();
+    const tint = this.gameStage === 5 ? phase5Tint : this.gameStage === 4 ? phase4Tint : phase2Tint;
     this.phaseTint?.clear().fillStyle(tint)
       .fillRoundedRect(x, y, width, height, radius)
       .setAlpha(this.gameStage >= 2 ? BALANCE.phase2TintAlpha : 0);

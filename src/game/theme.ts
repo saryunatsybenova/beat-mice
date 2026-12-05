@@ -18,6 +18,48 @@ export const COLORS = {
 
 
 export const CELL_SIZE = 200;
+
+export const THEMES = ['summer', 'winter'] as const;
+export type Theme = typeof THEMES[number];
+const THEME_STORAGE_KEY = 'whack-a-mouse.theme';
+let theme: Theme = 'summer';
+
+function applyTheme(value: Theme): void {
+  theme = value;
+  document.documentElement.dataset.theme = value;
+}
+
+export function readTheme(): void {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(THEME_STORAGE_KEY); } catch { /* Storage is optional. */ }
+  applyTheme(saved === 'winter' ? 'winter' : 'summer');
+}
+
+export function selectTheme(value: Theme): void {
+  applyTheme(value);
+  try { localStorage.setItem(THEME_STORAGE_KEY, value); } catch { /* Apply for this session. */ }
+}
+
+export function getTheme(): Theme { return theme; }
+
+const PALETTES = {
+  summer: {
+    ...COLORS, hud: '#334e2b', streak: '#244622',
+    stage: ['#334e2b', '#74411f', '#365730', '#593659', '#6d3427'],
+  },
+  winter: {
+    ...COLORS,
+    ground: 0xc3deed, grass: 0xe7f4fb, leaf: 0x749fb5,
+    phase2Tint: 0x82bad8, phase4Tint: 0x9295cd, phase5Tint: 0x7094bf,
+    soil: 0xfaffff, holeRim: 0x7197b0, holeInner: 0x2d4559,
+    cream: 0xf7fcff, ink: 0x203b50, emptyHeart: 0xcfdee9,
+    buttonPressed: 0x245574, hud: '#183f5c', streak: '#184d67',
+    stage: ['#183f5c', '#224c66', '#235462', '#494267', '#32476f'],
+  },
+};
+
+export function getThemeColors() { return PALETTES[theme]; }
+
 export const HOLE_RADIUS = 58;
 
 export const EVENT_ACCENTS = {

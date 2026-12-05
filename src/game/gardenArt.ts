@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { GardenRewardId } from './gardenProgress';
 import type { PlayerProgress } from './ProgressStore';
+import { getTheme } from './theme';
 
 type Brush = Phaser.GameObjects.Graphics;
 const paint: Record<GardenRewardId, (g: Brush) => void> = {
@@ -115,6 +116,45 @@ function landscape(g: Brush): void {
   }
 }
 
+function winterLandscape(g: Brush): void {
+  g.fillStyle(0xc3deed).fillRect(0, 0, 720, 410)
+    .fillStyle(0xeff8fd).fillEllipse(362, 174, 816, 432)
+    .fillStyle(0xdcecf7).fillEllipse(360, 257, 644, 295)
+    .fillStyle(0xc3dfee).fillEllipse(362, 278, 590, 134)
+    .fillStyle(0xebf7fd).fillEllipse(362, 273, 574, 118)
+    .fillStyle(0xdcecf7).fillEllipse(364, 256, 485, 86)
+    .fillStyle(0xf1fbff).fillEllipse(359, 389, 76, 158);
+  for (const [x, y, size] of [[38, 51, 45], [146, 32, 34], [563, 44, 42],
+    [668, 46, 51], [34, 351, 54], [688, 362, 55]]) {
+    g.fillStyle(0xbdd9eb).fillEllipse(x, y + 8, size * 2, size * 0.94)
+      .fillStyle(0xfbfeff).fillEllipse(x - 5, y, size * 1.65, size * 0.94)
+      .fillEllipse(x + 19, y + 5, size, size * 0.64);
+  }
+}
+
+function snowOnReward(g: Brush, id: GardenRewardId): void {
+  g.fillStyle(0xf4fbff);
+  switch (id) {
+    case 'flowerbed':
+      g.fillEllipse(37, 75, 35, 7).fillEllipse(87, 76, 39, 8);
+      break;
+    case 'bench':
+      g.fillRoundedRect(20, 31, 88, 5, 2).fillRoundedRect(24, 61, 81, 5, 2);
+      break;
+    case 'fountain':
+      g.fillEllipse(64, 70, 71, 8).fillStyle(0xa6cce3).fillEllipse(64, 68, 61, 6);
+      break;
+    case 'hedgehogHome':
+      g.fillTriangle(29, 42, 64, 19, 99, 42).fillEllipse(63, 41, 64, 6);
+      break;
+    case 'sleepingCat':
+      g.fillEllipse(36, 76, 30, 5).fillEllipse(86, 77, 42, 5);
+      break;
+    case 'fireflies':
+      break;
+  }
+}
+
 function texture(scene: Phaser.Scene, key: string, width: number, height: number, draw: (g: Brush) => void): string {
   if (!scene.textures.exists(key)) {
     const brush = scene.make.graphics({}, false);
@@ -126,13 +166,19 @@ function texture(scene: Phaser.Scene, key: string, width: number, height: number
 }
 
 export function rewardTexture(scene: Phaser.Scene, id: GardenRewardId): string {
-  return texture(scene, `garden-reward-${id}`, 128, 100, paint[id]);
+  const season = getTheme();
+  return texture(scene, `garden-${season}-${id}`, 128, 100, g => {
+    paint[id](g);
+    if (season === 'winter') snowOnReward(g, id);
+  });
 }
 
 const images = new WeakMap<Phaser.Textures.Texture, string>();
 
 export function gardenImage(scene: Phaser.Scene, id?: GardenRewardId): string {
-  const key = id ? rewardTexture(scene, id) : texture(scene, 'garden-landscape', 720, 410, landscape);
+  const season = getTheme();
+  const key = id ? rewardTexture(scene, id) : texture(scene, `garden-${season}-landscape`, 720, 410,
+    season === 'winter' ? winterLandscape : landscape);
   const resource = scene.textures.get(key);
   let url = images.get(resource);
   if (!url) {
@@ -167,10 +213,14 @@ export class GardenDecor {
       ['sleepingCat', right, y(0.87), narrow ? 0.45 : 0.63],
       ['fireflies', x, y(0.22), narrow ? 0.45 : 0.65],
     ] as const;
+    const season = getTheme();
     for (const [id, px, py, scale] of positions) {
       if (!progress.unlockedRewards.includes(id) || progress.hiddenRewards.includes(id)) continue;
       if (narrow && (id === 'bench' || id === 'fountain')) continue;
-      const key = id === 'hedgehogHome' ? texture(this.scene, 'garden-empty-home', 128, 100, home) : rewardTexture(this.scene, id);
+      const key = id === 'hedgehogHome' ? texture(this.scene, `garden-${season}-empty-home`, 128, 100, g => {
+        home(g);
+        if (season === 'winter') snowOnReward(g, id);
+      }) : rewardTexture(this.scene, id);
       const image = this.scene.add.image(px, py, key).setName(id).setScale(scale);
       this.layer.add(image);
       if (id === 'hedgehogHome') {

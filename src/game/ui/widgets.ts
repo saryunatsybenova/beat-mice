@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { COLORS, ANIMATION } from '../theme';
+import { COLORS, getThemeColors, ANIMATION } from '../theme';
 import { UI_FONT_FAMILY } from '../localization';
 
 export function panel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, radius = 24,
-  color = COLORS.cream): Phaser.GameObjects.Graphics {
+  color = getThemeColors().cream): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
   g.fillStyle(0x66553c, 0.12).fillRoundedRect(x, y + 5, width, height, radius);
   g.fillStyle(color).fillRoundedRect(x, y, width, height, radius);

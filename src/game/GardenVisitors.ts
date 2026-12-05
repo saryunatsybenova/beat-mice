@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import type { GameStage } from './GameState';
 import type { MouseField } from './MouseField';
 import { GARDEN_VISITORS as SETTINGS } from './settings';
-import { COLORS } from './theme';
+import { COLORS, getTheme } from './theme';
 
-type VisitorType = typeof SETTINGS.typesByStage[3][number];
+type VisitorType = typeof SETTINGS.typesByStage[3][number] | typeof SETTINGS.winterTypes[number];
 type FieldBounds = MouseField['gardenBounds'];
 type Route = { y: number; scale: number };
 type Extent = { side: number; above: number; below: number };
@@ -37,7 +37,8 @@ export class GardenVisitors {
     const active = this.active;
     if (!active) {
       // Проверяем готовность в игровом кадре, чтобы переход фазы мог её отложить.
-      const types = SETTINGS.typesByStage[stage];
+      const summerTypes = SETTINGS.typesByStage[stage];
+      const types = summerTypes.length && getTheme() === 'winter' ? SETTINGS.winterTypes : summerTypes;
       if (canEnter && types.length && this.dueAt !== undefined && appearances >= this.dueAt) {
         if (!this.enter(types[this.random.between(0, types.length - 1)])) this.scheduleNext(appearances);
       }
@@ -157,7 +158,45 @@ export class GardenVisitors {
   }
 }
 
-const VISITOR_ART = { butterfly: makeButterfly, hedgehog: makeHedgehog, cat: makeCat, koala: makeKoala };
+function makeRollingVisitor(scene: Phaser.Scene, paint: (g: Phaser.GameObjects.Graphics) => void): VisitorArt {
+  const art = scene.add.graphics();
+  paint(art);
+  const shadow = scene.add.ellipse(0, 22, 38, 8, 0x517e99, 0.24);
+  const object = scene.add.container(0, 0, [shadow, art]);
+  return { object, animate: (_, progress) => { art.setRotation(progress * SETTINGS.rolling.turns * Math.PI * 2); } };
+}
+
+const VISITOR_ART: Record<VisitorType, (scene: Phaser.Scene) => VisitorArt> = {
+  butterfly: makeButterfly, hedgehog: makeHedgehog, cat: makeCat, koala: makeKoala,
+  mandarin: scene => makeRollingVisitor(scene, g => {
+    g.fillStyle(0xad4f1d).fillEllipse(0, 2, 38, 36)
+      .fillStyle(0xf58729).fillEllipse(0, 0, 35, 34)
+      .fillStyle(0xffb747).fillEllipse(-6, -7, 18, 12)
+      .lineStyle(2, 0x85552f).lineBetween(0, -13, -2, -22)
+      .fillStyle(0x356345).fillEllipse(7, -19, 17, 8)
+      .fillStyle(0x779c50).fillEllipse(7, -20, 13, 4)
+      .fillStyle(0xe56f21).fillCircle(8, 9, 1.4).fillCircle(11, 5, 1.1).fillCircle(3, 10, 1);
+  }),
+  shawarma: scene => makeRollingVisitor(scene, g => {
+    g.fillStyle(0x996439).fillRoundedRect(-13, -21, 26, 43, 8)
+      .fillStyle(0xf4d8a2).fillRoundedRect(-11, -18, 22, 38, 7)
+      .fillStyle(0x644331).fillEllipse(0, -16, 23, 12)
+      .fillStyle(0x78a64f).fillCircle(-7, -17, 4).fillCircle(4, -19, 4).fillCircle(8, -15, 3)
+      .fillStyle(0xc25439).fillCircle(-2, -14, 3.5)
+      .fillStyle(0xb77b4e).fillCircle(4, -15, 2.5)
+      .lineStyle(2, 0xbf8959).lineBetween(-10, -5, 10, 8).lineBetween(-8, 10, -4, 12).lineBetween(4, 2, 7, 4);
+  }),
+  dumpling: scene => makeRollingVisitor(scene, g => {
+    g.fillStyle(0x9d7958).fillEllipse(0, 3, 46, 28).fillEllipse(0, -4, 31, 26)
+      .fillStyle(0xf3d4a0).fillEllipse(0, 2, 43, 25).fillEllipse(0, -5, 29, 23)
+      .fillStyle(0xffebc3).fillEllipse(-2, 2, 35, 17)
+      .lineStyle(2, 0xb58a60);
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 5, y = -14 + i ** 2 * 1.5;
+      g.lineBetween(x, y, x + 1, y + 4);
+    }
+  }),
+};
 
 function makeButterfly(scene: Phaser.Scene): VisitorArt {
   const object = scene.add.container();

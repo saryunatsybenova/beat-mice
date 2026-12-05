@@ -9,6 +9,9 @@ export type Language = typeof LANGUAGES[number]['id'];
 export const MESSAGES = {
   gameTitle: ['Бей мышей', '打老鼠'],
   language: ['Язык игры', '游戏语言'],
+  theme: ['Тема оформления', '游戏主题'],
+  'theme.summer': ['Лето', '夏季'],
+  'theme.winter': ['Зима', '冬季'],
   soundOn: ['Звук: вкл.', '声音：开'],
   soundOff: ['Звук: выкл.', '声音：关'],
   menuHint: ['Нажимай на мышек,', '快点击老鼠，'],

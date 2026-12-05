@@ -78,9 +78,14 @@ export const GARDEN_REWARDS = [
   { id: 'fireflies', threshold: 1800 },
 ] as const;
 
+// Includes the full rotation of the artwork and the ground shadow.
+const ROLLING_VISITOR = { durationMs: 4_500, turns: 6, extent: { side: 27, above: 27, below: 27 } } as const;
+
 export const GARDEN_VISITORS = {
   firstWaitAppearances: 6,
   nextWaitAppearances: { min: 12, max: 18 },
+  winterTypes: ['mandarin', 'shawarma', 'dumpling'],
+  rolling: ROLLING_VISITOR,
   typesByStage: {
     1: [],
     2: ['butterfly'],
@@ -107,6 +112,7 @@ export const GARDEN_VISITORS = {
   cat: { durationMs: 6_500, stepMs: 340, glanceAt: [0.34, 0.71], glanceDuration: 0.13,
     extent: { side: 55, above: 36, below: 15 } },
   koala: { durationMs: 5_200, stepMs: 260, extent: { side: 36, above: 38, below: 15 } },
+  mandarin: ROLLING_VISITOR, shawarma: ROLLING_VISITOR, dumpling: ROLLING_VISITOR,
 } as const;
 
 export const GARDEN_EVENTS = {
