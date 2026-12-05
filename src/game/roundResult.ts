@@ -3,6 +3,7 @@ import { gardenProgress } from './gardenProgress';
 import { isCumulative, type PartyTask } from './personalTasks';
 import type { ProgressStore } from './ProgressStore';
 import { PERSONAL_TASKS } from './settings';
+import { t } from './localization';
 
 export function finishRound(state: GameState, progress: ProgressStore, party: PartyTask | undefined,
   recordAtStart: number | undefined) {
@@ -24,7 +25,7 @@ export function finishRound(state: GameState, progress: ProgressStore, party: Pa
     gardenRewards, completedTask,
     garden: gardenProgress(saved.totalPoints, saved.unlockedRewards),
     task: task && {
-      title: task.title, goal: task.goal,
+      title: t(`taskTitle.${task.id}`), goal: task.goal,
       amount: isCumulative(task) ? saved.taskProgress : party?.task?.id === task.id ? party.preview(score, bestStreak) : 0,
       cumulative: isCumulative(task),
     },

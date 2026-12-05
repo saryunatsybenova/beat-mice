@@ -8,6 +8,7 @@ import { GardenDecor } from './gardenArt';
 import { MouseField, type Hole } from './MouseField';
 import { GameUI } from './ui/GameUI';
 import { availableItems, drawUsefulItem } from './itemBalance';
+import { t } from './localization';
 import { BALANCE, GARDEN_EVENTS, GARDEN_EVENT_EFFECTS, GARDEN_REWARDS } from './settings';
 import { COLORS } from './theme';
 import { ProgressStore } from './ProgressStore';
@@ -605,7 +606,7 @@ export class GameScene extends Phaser.Scene {
     if (firstHole && group.expiresAt === undefined) {
       group.expiresAt = this.mouseAppearances + BALANCE.cheeseBlockAppearances;
       if (group.target === BALANCE.cheeseBlockedHoles.cheese) {
-        this.ui.feedback(firstHole.x, firstHole.y, 'Нора закрыта!', COLORS.buttonPressed);
+        this.ui.feedback(firstHole.x, firstHole.y, t('holeBlocked'), COLORS.buttonPressed);
       }
     }
     this.updateBlockIndicators();

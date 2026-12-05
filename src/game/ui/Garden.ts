@@ -3,6 +3,7 @@ import { gardenImage } from '../gardenArt';
 import { gardenProgress, type GardenRewardId } from '../gardenProgress';
 import type { ProgressStore } from '../ProgressStore';
 import { GARDEN_REWARDS } from '../settings';
+import { getLanguage, t } from '../localization';
 
 const positions: Record<GardenRewardId, [number, number]> = {
   flowerbed: [19, 65], bench: [72, 35], fountain: [48, 56],
@@ -29,7 +30,7 @@ export class Garden {
     this.dialog.setAttribute('aria-labelledby', 'garden-title');
     this.dialog.innerHTML = `
       <header class="garden-header">
-        <h2 id="garden-title">Мой сад</h2>
+        <h2 id="garden-title">${t('garden')}</h2>
         <form method="dialog"><button class="garden-back" autofocus></button></form>
       </header>
       <div class="garden-scroll">
@@ -37,16 +38,16 @@ export class Garden {
         <div class="garden-progress">
           <strong class="garden-total"></strong>
           <span class="garden-next"></span>
-          <progress max="100" aria-label="Прогресс следующего сюрприза"></progress>
+          <progress max="100" aria-label="${t('gardenProgress')}"></progress>
         </div>
         <div class="garden-layout">
           <div>
-            <div class="garden-picture" role="group" aria-label="Декор в саду"></div>
+            <div class="garden-picture" role="group" aria-label="${t('gardenDecor')}"></div>
             <div class="garden-detail">
               <img alt=""><div><strong></strong><p></p></div>
             </div>
           </div>
-          <ul class="garden-rewards" aria-label="Сюрпризы сада"></ul>
+          <ul class="garden-rewards" aria-label="${t('gardenRewards')}"></ul>
         </div>
       </div>`;
     this.picture = this.dialog.querySelector('.garden-picture')!;
@@ -61,7 +62,8 @@ export class Garden {
     const list = this.dialog.querySelector('.garden-rewards')!;
 
     for (const reward of GARDEN_REWARDS) {
-      const { id, title } = reward;
+      const { id } = reward;
+      const title = t(`reward.${id}`);
       const spot = document.createElement('button');
       spot.type = 'button';
       spot.className = 'garden-spot';
@@ -108,10 +110,11 @@ export class Garden {
     const note = this.progress.takeGardenNotice();
     this.notice.hidden = !note.length;
     this.notice.textContent = note.length
-      ? `Открыто за накопленные очки: ${GARDEN_REWARDS.filter(({ id }) => note.includes(id)).map(({ title }) => title).join(', ')}.`
+      ? t('gardenNotice', { rewards: GARDEN_REWARDS.filter(({ id }) => note.includes(id))
+        .map(({ id }) => t(`reward.${id}`)).join(getLanguage() === 'ru' ? ', ' : '、') })
       : '';
     const back = this.dialog.querySelector('.garden-back')!;
-    back.textContent = fromResult ? 'К результату' : 'В меню';
+    back.textContent = t(fromResult ? 'backToResult' : 'menu');
     this.refresh();
     this.dialog.showModal();
     this.dialog.querySelector('.garden-scroll')!.scrollTop = 0;
@@ -122,30 +125,31 @@ export class Garden {
   private refresh(): void {
     const { totalPoints, unlockedRewards, hiddenRewards } = this.progress.snapshot;
     const { next, remaining, fraction } = gardenProgress(totalPoints, unlockedRewards);
-    this.total.textContent = `Общие очки — ${totalPoints.toLocaleString('ru-RU')}`;
+    this.total.textContent = t('gardenTotal', { total: totalPoints });
     this.next.textContent = next
-      ? `Дальше — ${next.title.toLocaleLowerCase('ru-RU')} · Осталось ${remaining.toLocaleString('ru-RU')}`
-      : 'Все сюрпризы открыты!';
+      ? t('gardenNext', { reward: t(`reward.${next.id}`).toLocaleLowerCase(getLanguage()), remaining })
+      : t('gardenAllUnlocked');
     this.meter.hidden = !next;
     this.meter.value = fraction * 100;
     this.picture.classList.toggle('garden-evening', unlockedRewards.includes('fireflies') && !hiddenRewards.includes('fireflies'));
 
-    for (const { id, title, threshold } of GARDEN_REWARDS) {
+    for (const { id, threshold } of GARDEN_REWARDS) {
+      const title = t(`reward.${id}`);
       const { spot, select, toggle, condition } = this.entries.get(id)!;
       const unlocked = unlockedRewards.includes(id);
       const hidden = hiddenRewards.includes(id);
-      const goal = `${threshold.toLocaleString('ru-RU')} общих очков`;
+      const goal = t('gardenGoal', { threshold });
       spot.hidden = unlocked && hidden;
       spot.classList.toggle('garden-locked', !unlocked);
       spot.setAttribute('aria-pressed', String(id === this.selected));
       select.setAttribute('aria-pressed', String(id === this.selected));
-      condition.textContent = unlocked ? `Открыто · ${goal}` : `Закрыто · ${goal}`;
+      condition.textContent = t(unlocked ? 'gardenUnlocked' : 'gardenLocked', { goal });
       toggle.hidden = !unlocked;
-      toggle.textContent = hidden ? 'Показать' : 'Скрыть';
-      toggle.setAttribute('aria-label', `${toggle.textContent} — ${title}`);
+      toggle.textContent = t(hidden ? 'show' : 'hide');
+      toggle.setAttribute('aria-label', t('gardenToggleLabel', { action: toggle.textContent, reward: title }));
       if (id === this.selected) {
         this.selectedTitle.textContent = title;
-        this.selectedCondition.textContent = unlocked ? `Открыто за ${goal}` : `Условие открытия — ${goal}`;
+        this.selectedCondition.textContent = t(unlocked ? 'gardenOpenedAt' : 'gardenRequirement', { goal });
         this.selectedImage.src = gardenImage(this.scene, id);
       }
     }

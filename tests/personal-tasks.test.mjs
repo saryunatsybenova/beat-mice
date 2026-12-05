@@ -6,6 +6,7 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false } }
 after(() => vite.close());
 const { ProgressStore } = await vite.ssrLoadModule('/src/game/ProgressStore.ts');
 const { MOUSE_LOOKS, PERSONAL_TASKS } = await vite.ssrLoadModule('/src/game/settings.ts');
+const { t } = await vite.ssrLoadModule('/src/game/localization.ts');
 
 function mockStorage(initial = {}) {
   let value = JSON.stringify({ version: 3, bestScore: 0, totalPoints: 0, hasBestScore: false, ...initial });
@@ -108,7 +109,7 @@ test('version 3 keeps every legacy look ID and adds two selectable starter looks
   for (const [id, label] of Object.entries(legacyLooks)) {
     mockStorage({ unlockedLooks: [id], selectedLook: id, activeTask: 'firstCatches', taskProgress: 7 });
     const store = new ProgressStore();
-    assert.equal(MOUSE_LOOKS[id], label);
+    assert.equal(t(MOUSE_LOOKS[id]), label);
     assert.equal(store.snapshot.selectedLook, id);
     assert.ok(store.snapshot.unlockedLooks.includes(id));
     assert.equal(store.snapshot.taskProgress, 7);

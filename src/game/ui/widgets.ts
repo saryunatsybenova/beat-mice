@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, ANIMATION } from '../theme';
+import { UI_FONT_FAMILY } from '../localization';
 
 export function panel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, radius = 24,
   color = COLORS.cream): Phaser.GameObjects.Graphics {
@@ -22,7 +23,7 @@ export function makeText(scene: Phaser.Scene, x: number,
 
   return scene.add
     .text(x, y, text, {
-      fontFamily: 'Trebuchet MS, Arial, sans-serif',
+      fontFamily: UI_FONT_FAMILY,
       align: 'center',
       lineSpacing: 6,
       fontSize: `${size}px`,

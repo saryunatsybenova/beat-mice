@@ -49,33 +49,33 @@ export const BALANCE = {
 } as const;
 
 export const MOUSE_LOOKS = {
-  standard: 'Стандартный',
-  spotted: 'Панда',
-  freckles: 'Печенька',
-  rosy: 'Градиент',
-  striped: 'Зебра',
-  fluffy: 'Облачко',
-  starry: 'Звездочёт',
-  split: 'Половинка',
-  meme67: '67',
+  standard: 'look.standard',
+  spotted: 'look.spotted',
+  freckles: 'look.freckles',
+  rosy: 'look.rosy',
+  striped: 'look.striped',
+  fluffy: 'look.fluffy',
+  starry: 'look.starry',
+  split: 'look.split',
+  meme67: 'look.meme67',
 } as const;
 
 export const PERSONAL_TASKS = [
-  { id: 'firstCatches', title: 'Первые успехи', metric: 'normal', goal: 30, label: 'Обычные мыши', reward: 'spotted' },
-  { id: 'goldenCatch', title: 'Золотой улов', metric: 'golden', goal: 10, label: 'Золотые мыши', reward: 'freckles' },
-  { id: 'steadyAim', title: 'Меткий садовник', metric: 'streak', goal: 10, label: 'Серия', reward: 'rosy' },
-  { id: 'hardNut', title: 'Крепкий орешек', metric: 'helmet', goal: 15, label: 'Мыши в касках', reward: 'striped' },
-  { id: 'gardenHelp', title: 'Помощь сада', metric: 'items', goal: 12, label: 'Полезные предметы', reward: 'fluffy' },
-  { id: 'gardenMaster', title: 'Мастер сада', metric: 'score', goal: 200, label: 'Очки за партию', reward: 'starry' },
+  { id: 'firstCatches', metric: 'normal', goal: 30, reward: 'spotted' },
+  { id: 'goldenCatch', metric: 'golden', goal: 10, reward: 'freckles' },
+  { id: 'steadyAim', metric: 'streak', goal: 10, reward: 'rosy' },
+  { id: 'hardNut', metric: 'helmet', goal: 15, reward: 'striped' },
+  { id: 'gardenHelp', metric: 'items', goal: 12, reward: 'fluffy' },
+  { id: 'gardenMaster', metric: 'score', goal: 200, reward: 'starry' },
 ] as const;
 
 export const GARDEN_REWARDS = [
-  { id: 'flowerbed', title: 'Клумба с цветами', threshold: 100 },
-  { id: 'bench', title: 'Скамейка', threshold: 250 },
-  { id: 'fountain', title: 'Небольшой фонтан', threshold: 500 },
-  { id: 'hedgehogHome', title: 'Домик для ёжика', threshold: 800 },
-  { id: 'sleepingCat', title: 'Спящий кот', threshold: 1200 },
-  { id: 'fireflies', title: 'Светлячки и вечернее освещение', threshold: 1800 },
+  { id: 'flowerbed', threshold: 100 },
+  { id: 'bench', threshold: 250 },
+  { id: 'fountain', threshold: 500 },
+  { id: 'hedgehogHome', threshold: 800 },
+  { id: 'sleepingCat', threshold: 1200 },
+  { id: 'fireflies', threshold: 1800 },
 ] as const;
 
 export const GARDEN_VISITORS = {

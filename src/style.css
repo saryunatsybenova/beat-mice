@@ -1,5 +1,12 @@
+@font-face {
+  font-family: 'Beat Mice Chinese';
+  src: url('/fonts/beat-mice-chinese.woff') format('woff');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
-  font-family: 'Trebuchet MS', Arial, sans-serif;
+  font-family: 'Trebuchet MS', Arial, 'Beat Mice Chinese', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
   color: #493e32;
   background: #f2eddf;
   font-synthesis: none;
@@ -110,6 +117,16 @@ body { overflow: hidden; }
   outline: 2px solid var(--window-green);
   outline-offset: 2px;
 }
+.game-menu-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.game-menu-language { display: flex; flex-wrap: wrap; gap: 4px; }
+.game-menu-language button { padding-inline: 8px; font-size: 15px; }
+.game-menu-language button[aria-pressed="true"] { background: var(--window-active); }
 .game-menu-sound { display: block; width: 130px; margin-inline-start: auto; }
 :is(.game-menu-art, .game-result-art) .legend-icon {
   display: block;
@@ -203,7 +220,7 @@ body { overflow: hidden; }
 .game-result-task strong { color: var(--window-green); }
 @media (min-width: 500px) and (max-height: 480px) {
   .game-menu-card { position: relative; }
-  .game-menu-sound { position: absolute; inset: 10px 12px auto auto; }
+  .game-menu-settings { position: absolute; inset: 10px 12px auto; }
   .game-menu-art .legend-icon { width: 84px; height: 84px; }
   .game-menu-card h1 { font-size: 38px; }
   .game-menu-stats { margin-block: 12px; }

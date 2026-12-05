@@ -3,16 +3,10 @@ import { isCumulative, type MouseLook, type PersonalTask } from '../personalTask
 import type { ProgressStore } from '../ProgressStore';
 import { MOUSE_LOOKS, PERSONAL_TASKS } from '../settings';
 import { applyLookAtlas, lookIcon, looks } from './lookPreview';
+import { t } from '../localization';
 
 function requirement(task: PersonalTask): string {
-  switch (task.metric) {
-    case 'normal': return `Поймай обычных мышей — ${task.goal}.`;
-    case 'golden': return `Поймай золотых мышей — ${task.goal}.`;
-    case 'helmet': return `Поймай мышей в касках — ${task.goal}.`;
-    case 'items': return `Подбери полезные предметы — ${task.goal}.`;
-    case 'streak': return `Дойди до серии ${task.goal} в одной партии.`;
-    case 'score': return `Набери ${task.goal} очков в одной партии.`;
-  }
+  return t(`taskGoal.${task.metric}`, { goal: task.goal });
 }
 
 export class Collection {
@@ -26,13 +20,13 @@ export class Collection {
     this.dialog.className = 'legend collection';
     this.dialog.setAttribute('aria-labelledby', 'collection-title');
     this.dialog.innerHTML = `
-      <header><h2 id="collection-title">Коллекция</h2>
+      <header><h2 id="collection-title">${t('collection')}</h2>
       <form method="dialog"><button class="legend-close" autofocus></button></form></header>
-      <nav class="legend-tabs" aria-label="Раздел коллекции">
-        <button type="button" aria-controls="collection-looks">Образы</button>
-        <button type="button" aria-controls="collection-task">Задание</button>
+      <nav class="legend-tabs" aria-label="${t('collectionNav')}">
+        <button type="button" aria-controls="collection-looks">${t('looks')}</button>
+        <button type="button" aria-controls="collection-task">${t('task')}</button>
       </nav>
-      <div class="legend-scroll" tabindex="0" role="region" aria-label="Содержимое коллекции">
+      <div class="legend-scroll" tabindex="0" role="region" aria-label="${t('collectionContent')}">
         <ul class="legend-list" id="collection-looks"></ul>
         <section id="collection-task" hidden></section>
       </div>`;
@@ -48,7 +42,7 @@ export class Collection {
 
   open(fromResult: boolean): void {
     if (this.dialog.open) return;
-    this.dialog.querySelector('.legend-close')!.textContent = fromResult ? 'К результату' : 'В меню';
+    this.dialog.querySelector('.legend-close')!.textContent = t(fromResult ? 'backToResult' : 'menu');
     this.renderCards();
     this.renderTask();
     this.selectTab(false);
@@ -70,17 +64,19 @@ export class Collection {
     const row = document.createElement('li');
     const copy = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = MOUSE_LOOKS[look];
+    title.textContent = t(MOUSE_LOOKS[look]);
+    const description = document.createElement('p');
+    description.textContent = t(`lookDetail.${look}`);
     const status = document.createElement('p');
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Выбрать';
-    button.setAttribute('aria-label', `Выбрать образ «${MOUSE_LOOKS[look]}»`);
+    button.textContent = t('choose');
+    button.setAttribute('aria-label', t('chooseLook', { look: title.textContent }));
     button.addEventListener('click', () => {
       this.store.selectLook(look);
       this.renderCards();
     });
-    copy.append(title, status);
+    copy.append(title, description, status);
     row.append(lookIcon(look), copy, button);
     this.list.append(row);
     this.cards.set(look, { status, button });
@@ -91,8 +87,8 @@ export class Collection {
     for (const [look, { status, button }] of this.cards) {
       const unlocked = unlockedLooks.includes(look);
       const task = PERSONAL_TASKS.find(({ reward }) => reward === look);
-      status.textContent = unlocked ? (look === selectedLook ? 'Открыт · выбран' : 'Открыт')
-        : `Закрыт · ${task?.title ? `«${task.title}». ${requirement(task)}` : ''}`;
+      status.textContent = unlocked ? t(look === selectedLook ? 'lookSelected' : 'lookUnlocked')
+        : task ? t('lookRequirement', { task: t(`taskTitle.${task.id}`), requirement: requirement(task) }) : t('lookLocked');
       button.hidden = !unlocked || look === selectedLook;
     }
   }
@@ -101,20 +97,20 @@ export class Collection {
     const { activeTask, taskProgress } = this.store.snapshot;
     const task = PERSONAL_TASKS.find(({ id }) => id === activeTask);
     const heading = document.createElement('h3');
-    heading.textContent = task?.title ?? 'Все задания выполнены!';
+    heading.textContent = task ? t(`taskTitle.${task.id}`) : t('allTasksDone');
     this.taskPanel.replaceChildren(heading);
     if (!task) return;
     const detail = document.createElement('p');
-    detail.textContent = `${requirement(task)} ${isCumulative(task) ? 'Суммарно за завершённые партии.' : 'Цель нужно выполнить за одну партию.'}`;
+    detail.textContent = `${requirement(task)} ${t(isCumulative(task) ? 'taskCumulative' : 'taskSingle')}`;
     const progress = document.createElement('p');
-    progress.textContent = `Зафиксировано — ${taskProgress} / ${task.goal}`;
+    progress.textContent = t('recorded', { amount: taskProgress, goal: task.goal });
     const meter = document.createElement('progress');
     meter.max = task.goal;
     meter.value = taskProgress;
-    meter.setAttribute('aria-label', 'Зафиксированный прогресс');
+    meter.setAttribute('aria-label', t('recordedLabel'));
     const reward = document.createElement('div');
     reward.className = 'collection-reward';
-    reward.append(lookIcon(task.reward), `Награда — «${MOUSE_LOOKS[task.reward]}»`);
+    reward.append(lookIcon(task.reward), t('lookReward', { look: t(MOUSE_LOOKS[task.reward]) }));
     this.taskPanel.append(detail, progress, meter, reward);
   }
 

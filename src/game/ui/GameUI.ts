@@ -14,6 +14,7 @@ import type { ProgressStore } from '../ProgressStore';
 import type { PersonalTask } from '../personalTasks';
 import type { GardenEvent, GardenEventType } from '../GardenEvents';
 import type { MouseField } from '../MouseField';
+import { formatNumber, getLanguage, LANGUAGES, selectLanguage, t, type Language } from '../localization';
 
 interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
@@ -25,15 +26,6 @@ const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5
 const HUD_GREEN = '#334e2b';
 const HUD_STAGE_COLORS = { 1: HUD_GREEN, 2: '#74411f', 3: '#365730', 4: '#593659', 5: '#6d3427' } as const;
 const STREAK_COLOR = '#244622';
-const STAGE_SUBTITLES = {
-  2: 'Мыши наступают!',
-  4: 'Сад полон сюрпризов!',
-  5: 'Мыши набирают темп!',
-} as const;
-const EVENT_LABELS: Record<GardenEventType, string> = {
-  goldRush: 'Золотая лихорадка',
-  invasion: 'Нашествие',
-};
 
 /** HUD, всплывающие подсказки и экраны. Не изменяет игровые правила. */
 export class GameUI {
@@ -72,8 +64,7 @@ export class GameUI {
     private readonly actions: UIActions, private readonly progress: ProgressStore) {
     this.pauseButton.type = 'button';
     this.pauseButton.className = 'game-pause';
-    this.pauseButton.setAttribute('aria-label', 'Пауза');
-    this.pauseButton.title = 'Пауза (P или Esc)';
+    this.updatePauseLabels();
     this.pauseButton.hidden = true;
     this.pauseButton.addEventListener('pointerdown', event => event.stopPropagation());
     this.pauseButton.addEventListener('click', event => {
@@ -90,6 +81,11 @@ export class GameUI {
 
   private syncPauseButton(): void {
     this.pauseButton.hidden = this.state.phase !== 'playing' && this.state.phase !== 'transition';
+  }
+
+  private updatePauseLabels(): void {
+    this.pauseButton.setAttribute('aria-label', t('pause'));
+    this.pauseButton.title = t('pauseKey');
   }
 
   private getProgress() { return this.progress.snapshot; }
@@ -120,13 +116,13 @@ export class GameUI {
   }
   start(): void { this.hideOverlay(); this.hud.setVisible(true); }
   updateScore(newRecord: boolean): void {
-    this.scoreText.setText(String(this.state.score));
-    this.bestScoreText.setText(this.getProgress().bestScore.toLocaleString('ru-RU'));
+    this.scoreText.setText(formatNumber(this.state.score));
+    this.bestScoreText.setText(formatNumber(this.getProgress().bestScore));
     if (newRecord) this.showNewRecord();
   }
 
   showStage(stage: GameStage): void {
-    this.stageText.setText(stage === 4 ? 'Фаза 4' : `ФАЗА ${stage}`).setColor(HUD_STAGE_COLORS[stage]);
+    this.stageText.setText(t(stage === 4 ? 'phaseFour' : 'phase', { stage })).setColor(HUD_STAGE_COLORS[stage]);
   }
 
   updateGardenEvent(event?: Readonly<GardenEvent>): void {
@@ -135,12 +131,12 @@ export class GameUI {
       this.hideGardenEventIntro();
       return;
     }
-    this.eventCornerText.setText(`Появлений: ${event.remaining}`)
+    this.eventCornerText.setText(t('appearances', { remaining: event.remaining }))
       .setColor(`#${EVENT_ACCENTS[event.type].textColor.toString(16)}`);
   }
 
   showGardenEventIntro(type: GardenEventType): void {
-    const title = makeText(this.scene, 0, 0, EVENT_LABELS[type], 34, EVENT_ACCENTS[type].rimColor, 0.5, 0.5)
+    const title = makeText(this.scene, 0, 0, t(`event.${type}`), 34, EVENT_ACCENTS[type].rimColor, 0.5, 0.5)
       .setFontStyle('bold').setStroke('#4b2d21', 3).setLineSpacing(1).setDepth(12).setAlpha(0);
     this.positionEventHeadline(title);
     this.eventIntro = title;
@@ -168,7 +164,8 @@ export class GameUI {
 
   updateTask(task: PersonalTask | undefined, amount: number): void {
     this.taskText.setText(task
-      ? amount >= task.goal ? 'Цель достигнута — завершите партию' : `${task.label} · ${amount}/${task.goal}`
+      ? amount >= task.goal ? t('taskTargetReached')
+        : t('taskPreview', { task: t(`taskLabel.${task.metric}`), amount, goal: task.goal })
       : '').setVisible(task !== undefined && !this.topNotice);
   }
 
@@ -177,16 +174,15 @@ export class GameUI {
     this.streakText.setVisible(gameStage >= 3 || (gameStage === 2 && !isTransitioning));
     const active = this.state.scoreMultiplier > 1;
     const multiplier = `×${BALANCE.streakMultiplier}`;
-    const detail = active ? multiplier : `До ${multiplier}: ещё ${BALANCE.streakThreshold - streak}`;
-    this.streakText.setText(`Серия: ${streak} · ${detail}`);
+    const detail = active ? multiplier : t('streakRemaining', { multiplier, remaining: BALANCE.streakThreshold - streak });
+    this.streakText.setText(t('streakSummary', { streak, detail }));
   }
 
   updateBlockGroup(closed?: number, remaining?: number): void {
     this.blockGroupText.setVisible(closed !== undefined);
     if (closed === undefined) return;
-    const remainingLabel = this.layoutWidth === 480 ? 'Появлений' : 'Осталось появлений';
-    this.blockGroupText.setText(remaining === undefined ? 'Ожидаем свободные норы' :
-      `Закрыто нор: ${closed} · ${remainingLabel}: ${remaining}`);
+    this.blockGroupText.setText(remaining === undefined ? t('waitingForHoles') :
+      t(this.layoutWidth === 480 ? 'blockedCompact' : 'blocked', { closed, remaining }));
   }
 
   showBigCheeseNotice(): void {
@@ -195,7 +191,7 @@ export class GameUI {
       this.destroyTransient(this.bigCheeseNotice);
     }
     const notice = makeText(this.scene, this.layoutWidth / 2, this.layoutHeight - 32,
-      'Закрываем три норы!', 17, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
+      t('bigCheeseNotice'), 17, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
     this.bigCheeseNotice = notice;
     this.transientEffects.add(notice);
     this.scene.tweens.add({
@@ -210,7 +206,7 @@ export class GameUI {
       this.scene.tweens.killTweensOf(this.streakNotice);
       this.destroyTransient(this.streakNotice);
     }
-    const label = activated ? `Серия! Очки ×${BALANCE.streakMultiplier}` : 'Серия прервана';
+    const label = activated ? t('streakBonus', { multiplier: BALANCE.streakMultiplier }) : t('streakBroken');
     const notice = makeText(this.scene, this.fieldNoticeRight, this.fieldBounds.y + 10, label, 17, STREAK_COLOR, 1, 0)
       .setFontStyle('bold').setDepth(12);
     this.streakNotice = notice;
@@ -232,11 +228,11 @@ export class GameUI {
       .lineStyle(5, tint, 0.28)
       .strokeCircle(w / 2, centerY, Math.min(42, w * 0.09));
     const titleSize = Math.min(42, w * 0.09);
-    const title = makeText(this.scene, w / 2, centerY - (stage === 3 ? 0 : 18), `ФАЗА ${stage}`, titleSize,
+    const title = makeText(this.scene, w / 2, centerY - (stage === 3 ? 0 : 18), t('phase', { stage }), titleSize,
       stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
     const labels = [title];
     if (stage !== 3) {
-      labels.push(makeText(this.scene, w / 2, centerY + 28, STAGE_SUBTITLES[stage],
+      labels.push(makeText(this.scene, w / 2, centerY + 28, t(`phaseSubtitle.${stage}`),
         Math.min(27, w * 0.06), '#fff8e9', 0.5, 0.5).setStroke('#654635', 5));
     }
     layer.add([wave, ...labels]);
@@ -302,10 +298,10 @@ export class GameUI {
         restoredHeart.setScale(1);
         this.scene.tweens.add({ targets: restoredHeart, scale: 1.55, duration: 150, yoyo: true });
       }
-      this.feedback(x, y, '+1 жизнь', COLORS.buttonPressed);
+      this.feedback(x, y, t('lifeRestored'), COLORS.buttonPressed);
       return;
     }
-    this.feedback(x, y, 'Жизни полные', COLORS.buttonPressed);
+    this.feedback(x, y, t('livesFull'), COLORS.buttonPressed);
   }
 
   updateShield(): void {
@@ -313,19 +309,19 @@ export class GameUI {
   }
 
   updatePredictions(remaining: number): void {
-    this.predictionsText.setVisible(remaining > 0).setText(`Очки: ${remaining}`);
+    this.predictionsText.setVisible(remaining > 0).setText(t('predictionCounter', { remaining }));
   }
 
   showGlassesPickup(): void {
-    this.showTopNotice('Видишь, кто появится!');
+    this.showTopNotice(t('glassesNotice'));
   }
 
   updateClover(remaining: number): void {
-    this.cloverText.setVisible(remaining > 0).setText(`Клевер: ${remaining}`);
+    this.cloverText.setVisible(remaining > 0).setText(t('cloverCounter', { remaining }));
   }
 
   showCloverPickup(): void {
-    this.showTopNotice('Три золотых шанса!');
+    this.showTopNotice(t('cloverNotice'));
   }
 
   updateFlower(active: boolean): void {
@@ -333,11 +329,11 @@ export class GameUI {
   }
 
   showFlowerPickup(): void {
-    this.showTopNotice('Следующая мышка с цветком поможет!');
+    this.showTopNotice(t('flowerNotice'));
   }
 
   showFriendlyMouse(): void {
-    this.showTopNotice('Мышка с сердцем — нажимай!');
+    this.showTopNotice(t('friendlyNotice'));
   }
 
   updateCoin(): void {
@@ -348,7 +344,7 @@ export class GameUI {
 
   showCoinPickup(): void {
     this.updateCoin();
-    this.showTopNotice(`Следующая мышь принесёт +${BALANCE.cheeseCoinBonus}!`);
+    this.showTopNotice(t('coinNotice', { bonus: BALANCE.cheeseCoinBonus }));
   }
 
   showCoinSpent(): void {
@@ -377,13 +373,13 @@ export class GameUI {
   showShieldPickup(activated: boolean): void {
     this.updateShield();
     if (activated) this.animateShield(0x528797);
-    this.showTopNotice(activated ? 'Защищает от одной ошибки и сохраняет серию' : 'Щит уже активен');
+    this.showTopNotice(t(activated ? 'shieldNotice' : 'shieldActive'));
   }
 
   showShieldSaved(): void {
     this.updateShield();
     this.animateShield(COLORS.accent);
-    this.showTopNotice('Щит спас!');
+    this.showTopNotice(t('shieldSaved'));
   }
 
   private animateShield(color: number): void {
@@ -419,7 +415,7 @@ export class GameUI {
     this.decoyWarning = warning;
     this.transientEffects.add(warning);
     warning.add(panel(this.scene, -width / 2, -24, width, 48, 14, COLORS.cream));
-    warning.add(makeText(this.scene, 0, 0, 'Не нажимай на ложную мышь!',
+    warning.add(makeText(this.scene, 0, 0, t('decoyWarning'),
       Math.min(18, width / 24), COLORS.buttonPressed, 0.5, 0.5));
     this.scene.tweens.add({
       targets: warning, alpha: 0, delay: 500, duration: 500,
@@ -431,7 +427,7 @@ export class GameUI {
     const width = Math.min(280, this.layoutWidth - 32);
     const hint = this.scene.add.container(x, Math.max(148, y - 82)).setDepth(22);
     hint.add(panel(this.scene, -width / 2, -22, width, 44, 13, COLORS.cream));
-    hint.add(makeText(this.scene, 0, 0, 'Ещё одно попадание!',
+    hint.add(makeText(this.scene, 0, 0, t('helmetHint'),
       Math.min(17, width / 17), COLORS.buttonPressed, 0.5, 0.5));
     this.transientEffects.add(hint);
     this.scene.tweens.add({
@@ -500,7 +496,7 @@ export class GameUI {
 
   private createHud(): void {
     const w = this.layoutWidth;
-    const labels = ['СЧЁТ', 'РЕКОРД', 'ЖИЗНИ'];
+    const labels = [t('hudScore'), t('hudRecord'), t('hudLives')];
     const cardWidth = (w - 48) / labels.length;
     const cardCenter = (i: number) => 16 + i * (cardWidth + 8) + cardWidth / 2;
     this.hud = this.scene.add.container(0, 0).setDepth(10);
@@ -511,17 +507,17 @@ export class GameUI {
       this.hud.add(panel(this.scene, cardCenter(i) - cardWidth / 2, 21, cardWidth, 85, 20));
       this.hud.add(this.makeHudText(cardCenter(i), 40, label, 15, COLORS.ink));
     }
-    this.scoreText = this.makeHudText(cardCenter(0), 76, String(this.state.score), 36, HUD_GREEN);
+    this.scoreText = this.makeHudText(cardCenter(0), 76, formatNumber(this.state.score), 36, HUD_GREEN);
     const progress = this.getProgress();
     this.bestScoreText = this.makeHudText(cardCenter(1), 76,
-      progress.bestScore.toLocaleString('ru-RU'), 32, HUD_GREEN);
+      formatNumber(progress.bestScore), 32, HUD_GREEN);
     const compact = this.layoutHeight === 500;
     const portrait = w === 480;
     this.coinIndicator = this.scene.add.container(
       portrait ? cardCenter(0) + 12 : compact ? cardCenter(0) : w / 2,
       portrait ? 119 : compact ? 94 : 145,
     );
-    const coinLabel = makeText(this.scene, 10, 0, `Следующая поимка +${BALANCE.cheeseCoinBonus}`,
+    const coinLabel = makeText(this.scene, 10, 0, t('coinCounter', { bonus: BALANCE.cheeseCoinBonus }),
       15, COLORS.holeInner, 0.5, 0.5).setFontStyle('bold');
     this.coinIcon = makeCheeseCoin(this.scene, -coinLabel.width / 2 - 3, 0).setScale(0.3);
     this.coinIndicator.add([this.coinIcon, coinLabel]);
@@ -583,7 +579,7 @@ export class GameUI {
   }
 
   private showNewRecord(): void {
-    const text = makeText(this.scene, 20, 148, 'Новый рекорд!', 20, COLORS.buttonPressed, 0, 0.5)
+    const text = makeText(this.scene, 20, 148, t('newRecord'), 20, COLORS.buttonPressed, 0, 0.5)
       .setDepth(20);
     this.transientEffects.add(text);
     this.scene.tweens.add({
@@ -624,24 +620,33 @@ export class GameUI {
     const { bestScore, totalPoints } = this.getProgress();
     menu.innerHTML = `
       <section class="game-menu-card" aria-labelledby="game-menu-title">
-        <button type="button" class="game-menu-sound"></button>
+        <div class="game-menu-settings">
+          <div class="game-menu-language" role="group" aria-label="${t('language')}">
+            ${LANGUAGES.map(({ id, name }) => `<button type="button" lang="${id}" data-language="${id}"
+              aria-pressed="${id === getLanguage()}">${name}</button>`).join('')}
+          </div>
+          <button type="button" class="game-menu-sound"></button>
+        </div>
         <div class="game-menu-art"></div>
-        <h1 id="game-menu-title">Бей мышей</h1>
-        <p>Нажимай на мышек,<br>пока они не спрятались!</p>
+        <h1 id="game-menu-title">${t('gameTitle')}</h1>
+        <p>${t('menuHint')}<br>${t('menuHintEnd')}</p>
         <dl class="game-menu-stats">
-          <div><dt>Рекорд</dt><dd>${bestScore.toLocaleString('ru-RU')}</dd></div>
-          <div><dt>Общие очки</dt><dd>${totalPoints.toLocaleString('ru-RU')}</dd></div>
+          <div><dt>${t('record')}</dt><dd>${formatNumber(bestScore)}</dd></div>
+          <div><dt>${t('total')}</dt><dd>${formatNumber(totalPoints)}</dd></div>
         </dl>
-        <button type="button" class="game-menu-play">Играть</button>
-        <nav class="game-menu-links" aria-label="Разделы игры">
-          <div><button type="button">Мыши и предметы</button></div>
-          <button type="button">Мой сад</button>
-          <button type="button">Коллекция</button>
+        <button type="button" class="game-menu-play">${t('play')}</button>
+        <nav class="game-menu-links" aria-label="${t('gameSections')}">
+          <div><button type="button">${t('legend')}</button></div>
+          <button type="button">${t('garden')}</button>
+          <button type="button">${t('collection')}</button>
         </nav>
-        <p class="game-menu-controls">Мышь / касание · P или Esc — пауза</p>
+        <p class="game-menu-controls">${t('controls')}</p>
       </section>`;
+    for (const { id } of LANGUAGES) {
+      menu.querySelector(`[data-language="${id}"]`)!.addEventListener('click', () => this.changeLanguage(id));
+    }
     const sound = menu.querySelector<HTMLButtonElement>('.game-menu-sound')!;
-    const updateSound = () => { sound.textContent = this.actions.soundEnabled() ? 'Звук: вкл.' : 'Звук: выкл.'; };
+    const updateSound = () => { sound.textContent = t(this.actions.soundEnabled() ? 'soundOn' : 'soundOff'); };
     updateSound();
     sound.addEventListener('click', () => {
       this.actions.toggleSound();
@@ -661,22 +666,36 @@ export class GameUI {
     applyLookAtlas(this.scene, menu);
   }
 
+  private changeLanguage(language: Language): void {
+    if (getLanguage() === language) return;
+    selectLanguage(language);
+    this.legend?.destroy();
+    this.garden?.destroy();
+    this.collection?.destroy();
+    this.legend = this.garden = this.collection = undefined;
+    this.updatePauseLabels();
+    this.hud.destroy();
+    this.createHud();
+    this.showMenu();
+    this.overlay?.querySelector<HTMLButtonElement>(`[data-language="${language}"]`)?.focus();
+  }
+
   showPause(): void {
     const overlay = this.showWindow('game-window-pause', `
-      <h2 id="game-window-title">ПАУЗА</h2>
-      <p>Мышки отдыхают.<br>Счёт, жизни и серия сохранены.</p>
-      <p><strong>Счёт: ${this.state.score} · Жизни: ${this.state.lives}</strong></p>`, [
-      ['Продолжить', this.actions.resume], ['В меню', () => this.showAbandonConfirmation()],
+      <h2 id="game-window-title">${t('pauseTitle')}</h2>
+      <p>${t('pauseMessage')}<br>${t('pauseSaved')}</p>
+      <p><strong>${t('pauseStats', { score: this.state.score, lives: this.state.lives })}</strong></p>`, [
+      [t('continue'), this.actions.resume], [t('menu'), () => this.showAbandonConfirmation()],
     ]);
     overlay.querySelector('.game-window-actions')!.insertAdjacentHTML('afterend',
-      '<p class="game-window-note">P или Esc — продолжить</p>');
+      `<p class="game-window-note">${t('continueKey')}</p>`);
   }
 
   private showAbandonConfirmation(): void {
     this.showWindow('game-window-pause', `
-      <h2 id="game-window-title">Прервать партию?</h2>
-      <p>Очки этой партии не будут добавлены к общей сумме</p>`, [
-      ['Прервать партию', this.actions.menu], ['Отмена', this.actions.resume],
+      <h2 id="game-window-title">${t('abandonQuestion')}</h2>
+      <p>${t('abandonWarning')}</p>`, [
+      [t('abandon'), this.actions.menu], [t('cancel'), this.actions.resume],
     ]);
   }
 
@@ -694,31 +713,28 @@ export class GameUI {
       action();
     };
     const overlay = this.showWindow('game-result', `
-      ${result.canSave ? '' : '<p class="game-window-note">Прогресс действует до закрытия страницы</p>'}
+      ${result.canSave ? '' : `<p class="game-window-note">${t('ephemeralProgress')}</p>`}
       <div class="game-result-art"></div>
-      <h2 id="game-window-title">Игра окончена</h2>
-      ${result.newRecord ? '<p class="game-result-record">Новый рекорд!</p>' : ''}
+      <h2 id="game-window-title">${t('gameOver')}</h2>
+      ${result.newRecord ? `<p class="game-result-record">${t('newRecord')}</p>` : ''}
       <dl class="game-result-score">
-        <dt>СЧЁТ ЗА ПАРТИЮ</dt><dd>${result.score.toLocaleString('ru-RU')}</dd>
+        <dt>${t('roundScore')}</dt><dd>${formatNumber(result.score)}</dd>
       </dl>
-      <p class="game-result-series">Максимальная серия: ${result.bestStreak}</p>
-      <p class="game-result-summary">${this.progressSummary(result)}</p>
+      <p class="game-result-series">${t('bestStreak', { streak: result.bestStreak })}</p>
+      <p class="game-result-summary">${t('resultSummary', { best: result.bestScore, total: result.totalPoints })}</p>
       ${earned.length ? `<section class="game-result-rewards">
-        <h3>Новый сюрприз!</h3>
-        <ul>${earned.map(({ id, title }) => `<li><img src="${gardenImage(this.scene, id)}" alt="">${title}</li>`).join('')}</ul>
+        <h3>${t('newReward')}</h3>
+        <ul>${earned.map(({ id }) => `<li><img src="${gardenImage(this.scene, id)}" alt="">${t(`reward.${id}`)}</li>`).join('')}</ul>
       </section>` : ''}
       ${task ? `<section class="game-result-task">
-        <div><h3>Задание выполнено</h3><span>${task.title}</span></div>
-        <strong>${MOUSE_LOOKS[task.reward]}</strong>
+        <div><h3>${t('taskComplete')}</h3><span>${t(`taskTitle.${task.id}`)}</span></div>
+        <strong>${t(MOUSE_LOOKS[task.reward])}</strong>
       </section>` : ''}`, [
-      ['Заново', leave(this.actions.restart)], ['В меню', leave(this.actions.menu)],
+      [t('restart'), leave(this.actions.restart)], [t('menu'), leave(this.actions.menu)],
     ]);
     overlay.querySelector('.game-result-art')!.append(lookIcon('standard'));
     if (task) overlay.querySelector('.game-result-task')!.prepend(lookIcon(task.reward));
     applyLookAtlas(this.scene, overlay);
   }
 
-  private progressSummary(progress: RoundResult): string {
-    return `Рекорд: ${progress.bestScore.toLocaleString('ru-RU')} · Общие очки: ${progress.totalPoints.toLocaleString('ru-RU')}`;
-  }
 }
