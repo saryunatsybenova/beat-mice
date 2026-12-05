@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import bubblePopUrl from '../../bubble.mp3?url';
 import { GameState, type TransitionStage } from './GameState';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenEvents, type GardenEvent } from './GardenEvents';
@@ -17,6 +18,23 @@ import { AnalyticsRun, analyticsId, type MouseResult } from './analytics';
 
 const PAUSE_HEADER_HEIGHT = 56; // Кнопка 44 CSS-пикселя и два отступа по 6.
 const FIRST_GARDEN_REWARD = GARDEN_REWARDS[0].id;
+const SOUND_STORAGE_KEY = 'whack-a-mouse.sound';
+
+interface Tone {
+  frequencies: readonly number[];
+  durationMs: number;
+  attackMs: number;
+  gain: number;
+  wave: OscillatorType | readonly number[];
+}
+
+const MOUSE_SOUNDS = {
+  helmet: { frequencies: [195, 82], durationMs: 75, attackMs: 4, gain: 0.065, wave: 'triangle' },
+  decoy: {
+    frequencies: [178, 149, 124], durationMs: 128, attackMs: 17, gain: 0.07,
+    wave: [0, 1, 0.22, 0.56, 0.12, 0.05],
+  },
+} satisfies Record<string, Tone>;
 
 /** Связывает правила, поле и интерфейс; здесь остаются ввод и жизненный цикл Phaser. */
 export class GameScene extends Phaser.Scene {
@@ -42,13 +60,23 @@ export class GameScene extends Phaser.Scene {
   private nextItem?: { at: number; guaranteedCheese: boolean };
   private activeItem?: { hole: Hole; id: string; expiresAt: number };
   private holeBlock?: { holes: Hole[]; target: number; expiresAt?: number };
-  private signalAudio?: AudioContext;
+  private soundEnabled = true;
+  private audioContext?: AudioContext;
   private signalOscillator?: OscillatorNode;
+  private mouseSound?: AudioScheduledSourceNode;
+  private bubblePop?: AudioBuffer;
   private bestScoreAtGameStart = 0;
   private hadRecordAtGameStart = false;
   private showedRecordNotification = false;
 
-  constructor() { super('GameScene'); }
+  constructor() {
+    super('GameScene');
+    try {
+      this.soundEnabled = localStorage.getItem(SOUND_STORAGE_KEY) !== 'off';
+    } catch {
+      // При недоступном хранилище настройка живёт в экземпляре сцены.
+    }
+  }
 
   create(data: { restartFrom?: AnalyticsRun } = {}): void {
     this.state.reset();
@@ -69,6 +97,8 @@ export class GameScene extends Phaser.Scene {
       restart: () => this.restartAfterDefeat(),
       menu: () => this.scene.restart({}),
       refreshDecor: () => this.refreshGardenDecor(),
+      soundEnabled: () => this.soundEnabled,
+      toggleSound: () => this.toggleSound(),
     }, this.progress);
     this.layout();
     this.scale.on('resize', this.layout, this);
@@ -156,6 +186,7 @@ export class GameScene extends Phaser.Scene {
 
   private startGame(restartFrom?: AnalyticsRun): void {
     if (this.state.phase !== 'menu') return;
+    this.unlockAudio();
     const progress = this.progress.snapshot;
     this.partyTask = this.progress.startTask();
     this.field.mouseLook = progress.selectedLook;
@@ -180,6 +211,7 @@ export class GameScene extends Phaser.Scene {
 
   private restartAfterDefeat(): void {
     if (this.state.phase !== 'gameover' || !this.run) return;
+    this.unlockAudio();
     const restartFrom = this.run;
     this.run = undefined;
     this.scene.restart({ restartFrom });
@@ -192,6 +224,7 @@ export class GameScene extends Phaser.Scene {
     this.run?.pause();
     this.time.paused = true;
     this.stopSignal();
+    this.stopMouseSound();
     this.pausedTweens = this.tweens.getTweens().filter(tween => !tween.isPaused());
     this.pausedTweens.forEach(tween => tween.pause());
     this.ui.showPause();
@@ -199,6 +232,7 @@ export class GameScene extends Phaser.Scene {
 
   private resumeGame(): void {
     if (this.state.phase !== 'paused' || document.hidden) return;
+    this.unlockAudio();
     this.state.resume();
     this.run?.resume();
     this.ui.hideOverlay();
@@ -271,6 +305,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (hole.mouseType === 'decoy') {
       this.handleMistake(hole, 'decoy');
+      if (!hole.mouse) this.playMouseSound('decoy');
       return;
     }
 
@@ -278,6 +313,7 @@ export class GameScene extends Phaser.Scene {
       this.field.removeHelmet(hole);
       this.state.registerHelmetHit();
       this.ui.showHelmetHint(hole.x, hole.y);
+      this.playMouseSound('helmet');
       return;
     }
 
@@ -311,6 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.ui.feedback(hole.x, hole.y, label, COLORS.buttonPressed);
     if (reward.coinBonus > 0) this.ui.showCoinSpent();
     this.field.clearMouse(hole, true);
+    this.playMouseSound('caught');
     if (reward.enteredPhase) this.startPhaseTransition(reward.enteredPhase);
     if (this.state.streak === BALANCE.streakThreshold) this.ui.showStreakNotice(true);
     else this.ui.updateStreak();
@@ -602,6 +639,7 @@ export class GameScene extends Phaser.Scene {
     this.gardenEvents.reset();
     this.eventEffects.clear();
     this.stopSignal();
+    this.stopMouseSound();
     this.visitors.clear();
     this.mouseAppearances = 0;
     this.predictionsRemaining = 0;
@@ -617,36 +655,63 @@ export class GameScene extends Phaser.Scene {
       () => this.state.phase === 'transition' && this.state.gameStage === stage);
   }
 
-  private playSignal(frequencies: readonly number[], durationMs: number, isCurrent: () => boolean): void {
-    if (!BALANCE.phaseSignalSoundEnabled || typeof AudioContext === 'undefined') return;
+  private toggleSound(): void {
+    this.soundEnabled = !this.soundEnabled;
+    if (!this.soundEnabled) {
+      this.stopSignal();
+      this.stopMouseSound();
+    }
     try {
-      const context = this.signalAudio ?? new AudioContext();
-      this.signalAudio = context;
+      localStorage.setItem(SOUND_STORAGE_KEY, this.soundEnabled ? 'on' : 'off');
+    } catch {
+      // Выбор уже применён для текущей страницы.
+    }
+  }
+
+  private getAudioContext(): AudioContext | undefined {
+    if (!this.soundEnabled || typeof AudioContext === 'undefined') return;
+    if (!this.audioContext) {
+      const context = this.audioContext = new AudioContext();
+      this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+        void context.close().catch(() => undefined);
+      });
+      void this.loadBubblePop(context);
+    }
+    return this.audioContext;
+  }
+
+  private async loadBubblePop(context: AudioContext): Promise<void> {
+    try {
+      const response = await fetch(bubblePopUrl);
+      if (response.ok) this.bubblePop = await context.decodeAudioData(await response.arrayBuffer());
+    } catch {
+      // Если MP3 недоступен, поимка проходит без звука.
+    }
+  }
+
+  private unlockAudio(): void {
+    try {
+      const context = this.getAudioContext();
+      if (context && context.state !== 'running' && context.state !== 'closed') {
+        void context.resume().catch(() => undefined);
+      }
+    } catch {
+      // Игра работает и без доступного аудио.
+    }
+  }
+
+  private playSignal(frequencies: readonly number[], durationMs: number, isCurrent: () => boolean): void {
+    if (!BALANCE.phaseSignalSoundEnabled) return;
+    try {
+      const context = this.getAudioContext();
+      if (!context) return;
+      const run = this.run;
       const play = () => {
-        if (this.signalAudio !== context || context.state === 'closed' || !isCurrent()) return;
+        if (!this.soundEnabled || this.run !== run || context.state !== 'running' || !isCurrent()) return;
         this.stopSignal();
-        const now = context.currentTime;
-        const duration = durationMs / 1_000;
-        const oscillator = context.createOscillator();
-        const volume = context.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(frequencies[0], now);
-        frequencies.slice(1).forEach((frequency, index) => {
-          oscillator.frequency.linearRampToValueAtTime(frequency, now + duration * (index + 1) / 2);
-        });
-        volume.gain.setValueAtTime(0.0001, now);
-        volume.gain.exponentialRampToValueAtTime(0.12, now + 0.025);
-        volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        oscillator.connect(volume);
-        volume.connect(context.destination);
-        oscillator.onended = () => {
-          oscillator.disconnect();
-          volume.disconnect();
+        this.signalOscillator = this.playTone(context, { frequencies, durationMs, attackMs: 25, gain: 0.12, wave: 'sine' }, oscillator => {
           if (this.signalOscillator === oscillator) this.signalOscillator = undefined;
-        };
-        oscillator.start(now);
-        oscillator.stop(now + duration);
-        this.signalOscillator = oscillator;
+        });
       };
       if (context.state === 'suspended') {
         void context.resume().then(play).catch(() => undefined);
@@ -654,13 +719,79 @@ export class GameScene extends Phaser.Scene {
         play();
       }
     } catch {
-      this.signalAudio = undefined;
+      // Сбой воспроизведения не прерывает партию.
     }
+  }
+
+  private playMouseSound(kind: keyof typeof MOUSE_SOUNDS | 'caught'): void {
+    const context = this.audioContext;
+    // Удар со спящим аудио не ставится в очередь на потом.
+    if (!this.soundEnabled || context?.state !== 'running') return;
+    try {
+      this.stopMouseSound();
+      const onEnded = (source: AudioScheduledSourceNode) => {
+        if (this.mouseSound === source) this.mouseSound = undefined;
+      };
+      if (kind === 'caught') {
+        if (this.bubblePop) this.mouseSound = this.playBubblePop(context, this.bubblePop, onEnded);
+      } else {
+        this.mouseSound = this.playTone(context, MOUSE_SOUNDS[kind], onEnded);
+      }
+    } catch {
+      // Сбой воспроизведения не влияет на попадание.
+    }
+  }
+
+  private playBubblePop(context: AudioContext, buffer: AudioBuffer,
+    onEnded: (source: AudioBufferSourceNode) => void): AudioBufferSourceNode {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => {
+      source.disconnect();
+      onEnded(source);
+    };
+    source.start();
+    return source;
+  }
+
+  private playTone(context: AudioContext, tone: Tone, onEnded: (oscillator: OscillatorNode) => void): OscillatorNode {
+    const now = context.currentTime;
+    const duration = tone.durationMs / 1_000;
+    const oscillator = context.createOscillator();
+    const volume = context.createGain();
+    if (typeof tone.wave === 'string') {
+      oscillator.type = tone.wave;
+    } else {
+      oscillator.setPeriodicWave(context.createPeriodicWave(new Float32Array(tone.wave.length), new Float32Array(tone.wave)));
+    }
+    oscillator.frequency.setValueAtTime(tone.frequencies[0], now);
+    tone.frequencies.slice(1).forEach((frequency, index) => {
+      oscillator.frequency.linearRampToValueAtTime(frequency, now + duration * (index + 1) / 2);
+    });
+    volume.gain.setValueAtTime(0.0001, now);
+    volume.gain.exponentialRampToValueAtTime(tone.gain, now + tone.attackMs / 1_000);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(volume);
+    volume.connect(context.destination);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      volume.disconnect();
+      onEnded(oscillator);
+    };
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+    return oscillator;
   }
 
   private stopSignal(): void {
     this.signalOscillator?.stop();
     this.signalOscillator = undefined;
+  }
+
+  private stopMouseSound(): void {
+    this.mouseSound?.stop();
+    this.mouseSound = undefined;
   }
 
   private handleMistake(hole: Hole, kind: 'miss' | 'decoy' | 'empty'): void {
@@ -739,8 +870,6 @@ export class GameScene extends Phaser.Scene {
     this.resetAppearanceEffects();
     this.state.clearShield();
     this.state.clearCoinBonus();
-    this.signalAudio?.close().catch(() => undefined);
-    this.signalAudio = undefined;
     this.input.off('pointerdown', this.handlePointerDown, this);
     this.input.keyboard?.off('keydown', this.handlePauseKey, this);
     this.game.events.off(Phaser.Core.Events.HIDDEN, this.pauseGame, this);

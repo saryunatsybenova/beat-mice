@@ -31,7 +31,7 @@ export function makeText(scene: Phaser.Scene, x: number,
     .setOrigin(originX, originY);
 }
 
-export function createButton(scene: Phaser.Scene, x: number, y: number, label: string,
+export function createButton(scene: Phaser.Scene, x: number, y: number, label: string | (() => string),
   onClick: () => void, secondary = false, width = 290): Phaser.GameObjects.Container {
   const height = secondary ? 40 : 72;
   const radius = secondary ? 14 : 23;
@@ -40,8 +40,12 @@ export function createButton(scene: Phaser.Scene, x: number, y: number, label: s
   const pressedColor = secondary ? COLORS.grass : COLORS.buttonPressed;
   const button = scene.add.container(x, y);
   const background = panel(scene, -width / 2, -height / 2, width, height, radius, base);
-  const text = makeText(scene, 0, 0, label, secondary ? 20 : 28, secondary ? COLORS.ink : COLORS.cream, 0.5, 0.5);
-  text.setScale(Math.min(1, (width - 12) / text.width));
+  const text = makeText(scene, 0, 0, '', secondary ? 20 : 28, secondary ? COLORS.ink : COLORS.cream, 0.5, 0.5);
+  const updateLabel = () => {
+    text.setText(typeof label === 'string' ? label : label());
+    text.setScale(Math.min(1, (width - 12) / text.width));
+  };
+  updateLabel();
   const target = scene.add.zone(0, 0, width, height).setInteractive({ useHandCursor: true });
   let pressed = false;
   const paint = (color: number, scale: number) => {
@@ -59,7 +63,11 @@ export function createButton(scene: Phaser.Scene, x: number, y: number, label: s
   target.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number,
     event: Phaser.Types.Input.EventData) => {
     event.stopPropagation();
-    if (pressed) { pressed = false; onClick(); }
+    if (pressed) {
+      pressed = false;
+      onClick();
+      if (typeof label === 'function') updateLabel();
+    }
   });
   button.add([background, text, target]);
   return button;

@@ -17,6 +17,7 @@ import type { MouseField } from '../MouseField';
 interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
   restart: () => void; menu: () => void; refreshDecor: () => void;
+  soundEnabled: () => boolean; toggleSound: () => void;
 }
 
 const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5: '#874a38' } as const;
@@ -610,6 +611,8 @@ export class GameUI {
     this.syncPauseButton();
     const { w, top, layer } = this.createOverlay(510, 460);
     const center = w / 2;
+    layer.add(createButton(this.scene, center + 138, top + 44,
+      () => this.actions.soundEnabled() ? 'Звук: вкл.' : 'Звук: выкл.', this.actions.toggleSound, true, 122));
     layer.add(this.scene.add.circle(center, top + 78, 53, COLORS.ground, 0.48)
       .setStrokeStyle(1, COLORS.leaf, 0.35));
     layer.add(this.scene.add.ellipse(center - 67, top + 82, 9, 20, COLORS.leaf, 0.55).setAngle(-42));
