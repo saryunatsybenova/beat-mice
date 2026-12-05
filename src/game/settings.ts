@@ -50,12 +50,14 @@ export const BALANCE = {
 
 export const MOUSE_LOOKS = {
   standard: 'Стандартный',
-  spotted: 'Пятнистые',
-  freckles: 'Веснушки',
-  rosy: 'Румяные',
-  striped: 'Полосатые',
-  fluffy: 'Пушистые',
-  starry: 'Звёздные',
+  spotted: 'Панда',
+  freckles: 'Печенька',
+  rosy: 'Градиент',
+  striped: 'Зебра',
+  fluffy: 'Облачко',
+  starry: 'Звездочёт',
+  split: 'Половинка',
+  meme67: '67',
 } as const;
 
 export const PERSONAL_TASKS = [

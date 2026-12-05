@@ -3,6 +3,7 @@ import { MOUSE_LOOKS, PERSONAL_TASKS } from './settings';
 export type MouseLook = keyof typeof MOUSE_LOOKS;
 export type PersonalTask = typeof PERSONAL_TASKS[number];
 export type TaskId = PersonalTask['id'];
+const STARTER_LOOKS: readonly MouseLook[] = ['standard', 'split', 'meme67'];
 type CountedAction = Exclude<PersonalTask['metric'], 'streak' | 'score'>;
 type TaskResult = { id: TaskId; amount: number };
 
@@ -24,7 +25,7 @@ export function readCollection(data: Record<string, unknown> = {}): CollectionPr
   const active = PERSONAL_TASKS.find(task => !completed.includes(task));
   const looks: unknown[] = Array.isArray(data.unlockedLooks) ? data.unlockedLooks : [];
   const unlockedLooks = (Object.keys(MOUSE_LOOKS) as MouseLook[]).filter(look =>
-    look === 'standard' || looks.includes(look) || completed.some(task => task.reward === look));
+    STARTER_LOOKS.includes(look) || looks.includes(look) || completed.some(task => task.reward === look));
   const selectedLook = unlockedLooks.find(look => look === data.selectedLook) ?? 'standard';
   const amount = data.taskProgress;
   const taskProgress = active && active.id === data.activeTask && isCumulative(active) &&

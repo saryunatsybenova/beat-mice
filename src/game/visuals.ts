@@ -10,14 +10,30 @@ export interface MouseAppearance {
   helmet?: Phaser.GameObjects.Container;
 }
 
+type PatternLook = Exclude<MouseLook, 'standard' | 'meme67'>;
+
+const LOOK_COLORS = {
+  spotted: { fur: 0xf3e9d8, ear: 0x40363b, innerEar: 0x8e7680, outline: 0x62545b, muzzle: 0xfff8ec },
+  freckles: { fur: 0xe7b476, ear: 0xc98d55, innerEar: 0xf2c79a, outline: 0x9d673d, muzzle: 0xffe6ba },
+  rosy: { fur: 0xdcd2fa, ear: 0x6246aa, innerEar: 0x9878d7, outline: 0x614a9b, muzzle: 0xeee6ff },
+  striped: { fur: 0xf4eee2, ear: 0xe4dbd4, innerEar: 0xc3acb0, outline: 0x655d64, muzzle: 0xfffaf0 },
+  fluffy: { fur: 0x76b8df, ear: 0x4c9ac5, innerEar: 0xbbdef5, outline: 0x407da5, muzzle: 0xeaf7ff },
+  starry: { fur: 0x263e70, ear: 0x263961, innerEar: 0x3e5588, outline: 0x253052, muzzle: 0xb7c9ed },
+  split: { fur: 0xf2e5cc, ear: 0xf2e5cc, innerEar: 0xd7b7ac, outline: 0x726783, muzzle: 0xfff1de },
+} as const satisfies Record<PatternLook, { fur: number; ear: number; innerEar: number; outline: number; muzzle: number }>;
+const SPLIT_FUR = 0x968aa8;
+const GRADIENT_TOP = 0x58369d;
+const COSMETIC_STAR = 0xffedb5;
+
 export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
   const mouse = scene.add.container(x, y);
   const isDecoy = type === 'decoy';
   const isGolden = type === 'golden';
-  const bodyColor = isDecoy ? 0xc85b3d : isGolden ? 0xe9bd4c : COLORS.mouseBody;
-  const outlineColor = isDecoy ? 0x883b30 : 0xa59585;
-  const earColor = isGolden ? 0xffe18a : COLORS.mouseEar;
+  const pattern = !isDecoy && !isGolden && look !== 'standard' && look !== 'meme67' ? look : undefined;
+  const palette = pattern && LOOK_COLORS[pattern];
+  const bodyColor = isDecoy ? 0xc85b3d : isGolden ? 0xe9bd4c : palette?.fur ?? COLORS.mouseBody;
+  const outlineColor = isDecoy ? 0x883b30 : palette?.outline ?? 0xa59585;
   mouse.add(scene.add.ellipse(0, 18, 90, 27, COLORS.holeInner).setAlpha(0.18));
   if (isDecoy) {
     for (const side of [-1, 1]) {
@@ -27,14 +43,28 @@ export function makeMouse(scene: Phaser.Scene, x: number, y: number,
       mouse.add(scene.add.ellipse(side * 36, -34, 22, 8, 0xf19a7d).setAngle(angle));
     }
   } else {
-    mouse.add(scene.add.circle(-29, -30, 22, bodyColor).setStrokeStyle(2, outlineColor));
-    mouse.add(scene.add.circle(29, -30, 22, bodyColor).setStrokeStyle(2, outlineColor));
-    mouse.add(scene.add.circle(-29, -30, 14, earColor));
-    mouse.add(scene.add.circle(29, -30, 14, earColor));
+    for (const side of [-1, 1]) {
+      const splitEar = pattern === 'split' && side > 0;
+      const earFur = splitEar ? SPLIT_FUR : palette?.ear ?? bodyColor;
+      const innerEar = splitEar ? 0xbab0ca : isGolden ? 0xffe18a : palette?.innerEar ?? COLORS.mouseEar;
+      mouse.add(scene.add.circle(side * 29, -30, 22, earFur).setStrokeStyle(2, outlineColor));
+      mouse.add(scene.add.circle(side * 29, -30, 14, innerEar));
+      if (pattern === 'starry') mouse.add(scene.add.star(side * 30, -32, 5, 3.4, 8, COSMETIC_STAR));
+    }
   }
   mouse.add(scene.add.ellipse(0, -4, 80, 76, bodyColor).setStrokeStyle(2, outlineColor));
-  mouse.add(scene.add.ellipse(0, 12, 52, 32, COLORS.cream));
+  if (pattern) mouse.add(drawLook(scene, pattern));
+  mouse.add(scene.add.ellipse(0, 12, 52, 32, palette?.muzzle ?? COLORS.cream));
+  if (pattern === 'split') {
+    const tint = scene.add.graphics().fillStyle(0xd0c3dc);
+    fillRightHalf(tint, 12, 26, 16);
+    mouse.add(tint);
+  }
   if (!isDecoy) {
+    if (pattern === 'spotted' || pattern === 'starry') {
+      mouse.add(scene.add.circle(-14, -12, 8, 0xf6efde));
+      mouse.add(scene.add.circle(14, -12, 8, 0xf6efde));
+    }
     mouse.add(scene.add.circle(-14, -12, 6, COLORS.mouseEye));
     mouse.add(scene.add.circle(14, -12, 6, COLORS.mouseEye));
     mouse.add(scene.add.circle(-16, -14, 2, 0xffffff));
@@ -49,9 +79,13 @@ export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   if (isDecoy || type === 'friendly') whiskers.lineBetween(0, 10, 0, 14);
   else whiskers.lineBetween(0, 10, 0, 17).lineBetween(-5, 17, 5, 17);
   mouse.add(whiskers);
-  mouse.add(scene.add.ellipse(-24, 28, 20, 12, COLORS.cream));
-  mouse.add(scene.add.ellipse(24, 28, 20, 12, COLORS.cream));
-  if (!isDecoy && look !== 'standard') mouse.add(drawLook(scene, type, look, bodyColor));
+  if (look === 'meme67') {
+    addRaisedPaw(scene, mouse, -34, 11, '6');
+    addRaisedPaw(scene, mouse, 34, 23, '7');
+  } else {
+    mouse.add(scene.add.ellipse(-24, 28, 20, 12, COLORS.cream));
+    mouse.add(scene.add.ellipse(24, 28, 20, 12, COLORS.cream));
+  }
   if (isDecoy) mouse.add(makeDecoyExpression(scene));
   if (type === 'friendly') {
     const smile = scene.add.graphics().setName('friendly-smile').lineStyle(2.2, COLORS.mouseEye);
@@ -89,55 +123,80 @@ function makeNoTouch(scene: Phaser.Scene, x: number, y: number): Phaser.GameObje
   return sign;
 }
 
-function drawLook(scene: Phaser.Scene, type: Exclude<MouseType, 'decoy'>, look: Exclude<MouseLook, 'standard'>,
-  fur: number): Phaser.GameObjects.Graphics {
+function addRaisedPaw(scene: Phaser.Scene, mouse: Phaser.GameObjects.Container, x: number, y: number, digit: string): void {
+  const palm = scene.add.container(x, y);
+  palm.add(scene.add.ellipse(-Math.sign(x) * 7, 6, 20, 12, 0xe7d1b3));
+  const paw = scene.add.graphics().fillStyle(0x846957).fillEllipse(0, 1, 24, 20)
+    .fillCircle(-7, -5, 5).fillCircle(0, -8, 5).fillCircle(7, -5, 5);
+  paw.fillStyle(0xfff0d7).fillEllipse(0, 1, 21, 17)
+    .fillCircle(-7, -5, 3.5).fillCircle(0, -8, 3.5).fillCircle(7, -5, 3.5);
+  palm.add(paw);
+  palm.add(scene.add.text(0, 1, digit, {
+    fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '19px', fontStyle: 'bold', color: '#30231d', resolution: 2,
+  }).setOrigin(0.5));
+  mouse.add(palm);
+}
+
+function fillRightHalf(art: Phaser.GameObjects.Graphics, y: number, radiusX: number, radiusY: number): void {
+  const segments = 18;
+  const points = Array.from({ length: segments + 1 }, (_, index) => {
+    const angle = (index / segments - 0.5) * Math.PI;
+    return new Phaser.Math.Vector2(radiusX * Math.cos(angle), y + radiusY * Math.sin(angle));
+  });
+  art.fillPoints(points, true);
+}
+
+function drawGradient(art: Phaser.GameObjects.Graphics): void {
+  const { Color } = Phaser.Display;
+  const from = Color.IntegerToColor(GRADIENT_TOP);
+  const to = Color.IntegerToColor(LOOK_COLORS.rosy.fur);
+  const bands = 24;
+  const edge = (index: number) => {
+    const angle = index * Math.PI / bands;
+    return { x: 39 * Math.sin(angle), y: -4 - 37 * Math.cos(angle) };
+  };
+  for (let index = 0; index < bands; index++) {
+    const top = edge(index);
+    const bottom = edge(index + 1);
+    const shade = Color.Interpolate.ColorWithColor(from, to, bands, index).color;
+    art.fillStyle(shade).fillTriangle(-top.x, top.y, top.x, top.y, bottom.x, bottom.y)
+      .fillTriangle(-top.x, top.y, bottom.x, bottom.y, -bottom.x, bottom.y);
+  }
+}
+
+function drawLook(scene: Phaser.Scene, look: PatternLook): Phaser.GameObjects.Graphics | Phaser.GameObjects.Container {
   const art = scene.add.graphics().setName('mouse-look');
-  const marking = type === 'golden' ? 0xa96e33 : 0x896d5c;
   switch (look) {
     case 'spotted':
-      art.fillStyle(marking, 0.7).fillCircle(-25, -25, 5).fillCircle(-17, -30, 3)
-        .fillCircle(25, -23, 4).fillEllipse(31, -18, 6, 8);
+      art.fillStyle(0x44373c).fillEllipse(-17, -13, 30, 33).fillEllipse(17, -13, 30, 33);
       break;
     case 'freckles':
-      art.fillStyle(marking, 0.95);
-      for (const side of [-1, 1]) {
-        art.fillCircle(side * 12, 3, 1.7).fillCircle(side * 17, 1, 1.35).fillCircle(side * 19, 6, 1.4);
-      }
+      art.fillStyle(0x603824).fillCircle(-17, -26, 6).fillCircle(3, -30, 7).fillCircle(20, -23, 5)
+        .fillCircle(-30, -10, 5).fillCircle(32, -8, 6).fillCircle(-27, 16, 5).fillCircle(29, 15, 5);
       break;
     case 'rosy':
-      art.fillStyle(0xe88c9e, 0.82).fillEllipse(-26, 6, 18, 11).fillEllipse(26, 6, 18, 11);
-      art.fillStyle(0xf5b7bf, 0.82).fillEllipse(-28, 4, 8, 4).fillEllipse(28, 4, 8, 4);
+      drawGradient(art);
       break;
     case 'striped':
-      art.lineStyle(2.8, marking, 0.82);
-      for (const direction of [-1, 1]) {
-        art.lineBetween(direction * 32, -21, direction * 24, -19);
-        art.lineBetween(direction * 35, -16, direction * 27, -14);
-        art.lineBetween(direction * 35, -11, direction * 30, -9);
+      art.fillStyle(0x3f3741).fillTriangle(-5, -40, 4, -40, 0, -20);
+      for (const side of [-1, 1]) {
+        art.fillTriangle(side * 12, -38, side * 22, -34, side * 12, -21)
+          .fillTriangle(side * 34, -22, side * 37, -13, side * 24, -12)
+          .fillTriangle(side * 37, -5, side * 37, 5, side * 24, 2);
       }
       break;
     case 'fluffy':
-      art.fillStyle(fur).fillTriangle(-30, 4, -40, 10, -30, 13).fillTriangle(30, 4, 40, 10, 30, 13)
-        .fillTriangle(-32, 10, -38, 17, -28, 17).fillTriangle(32, 10, 38, 17, 28, 17);
-      art.lineStyle(1.3, marking, 0.46);
-      for (const direction of [-1, 1]) {
-        art.lineBetween(direction * 39, 10, direction * 31, 13)
-          .lineBetween(direction * 37, 17, direction * 29, 17);
-      }
-      if (type === 'normal' || type === 'golden') {
-        art.fillTriangle(-12, -36, -8, -49, 2, -38).fillTriangle(-7, -39, 6, -50, 9, -36);
+      art.fillStyle(0xf5fbff);
+      for (const [x, y] of [[-17, -22], [14, -24], [26, 5]]) {
+        art.fillEllipse(x, y, 24, 13).fillCircle(x - 5, y - 4, 6).fillCircle(x + 2, y - 6, 7);
       }
       break;
     case 'starry':
-      art.fillStyle(marking, 0.82);
-      for (const [x, y, radius] of [[-25, -26, 5], [23, -25, 4], [31, -17, 3]]) {
-        const points = Array.from({ length: 8 }, (_, index) => {
-          const angle = index * Math.PI / 4;
-          const distance = radius * (index % 2 === 0 ? 1 : 0.38);
-          return new Phaser.Math.Vector2(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance);
-        });
-        art.fillPoints(points, true);
-      }
+      art.fillStyle(0x9cbbe8).fillCircle(-27, -20, 2.2).fillCircle(27, -20, 2.2)
+        .fillCircle(-27, 10, 2.2).fillCircle(27, 10, 2.2);
+      return scene.add.container(0, 0, [art, scene.add.star(0, -26, 5, 6, 14, COSMETIC_STAR)]);
+    case 'split':
+      fillRightHalf(art.fillStyle(SPLIT_FUR), -4, 39, 37);
       break;
   }
   return art;

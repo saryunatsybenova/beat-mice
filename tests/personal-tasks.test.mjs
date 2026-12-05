@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false } });
 after(() => vite.close());
 const { ProgressStore } = await vite.ssrLoadModule('/src/game/ProgressStore.ts');
-const { PERSONAL_TASKS } = await vite.ssrLoadModule('/src/game/settings.ts');
+const { MOUSE_LOOKS, PERSONAL_TASKS } = await vite.ssrLoadModule('/src/game/settings.ts');
 
 function mockStorage(initial = {}) {
   let value = JSON.stringify({ version: 3, bestScore: 0, totalPoints: 0, hasBestScore: false, ...initial });
@@ -95,9 +95,33 @@ test('migration keeps garden, ignores unknown IDs and restores an available sele
     taskProgress: 9, unlockedLooks: ['missing'], selectedLook: 'starry' });
   store = new ProgressStore();
   assert.deepEqual(store.snapshot.completedTasks, ['firstCatches']);
-  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'spotted']);
+  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'spotted', 'split', 'meme67']);
   assert.equal(store.snapshot.selectedLook, 'standard');
   assert.equal(store.snapshot.taskProgress, 0);
+});
+
+test('version 3 keeps every legacy look ID and adds two selectable starter looks', () => {
+  const legacyLooks = {
+    spotted: 'Панда', freckles: 'Печенька', rosy: 'Градиент',
+    striped: 'Зебра', fluffy: 'Облачко', starry: 'Звездочёт',
+  };
+  for (const [id, label] of Object.entries(legacyLooks)) {
+    mockStorage({ unlockedLooks: [id], selectedLook: id, activeTask: 'firstCatches', taskProgress: 7 });
+    const store = new ProgressStore();
+    assert.equal(MOUSE_LOOKS[id], label);
+    assert.equal(store.snapshot.selectedLook, id);
+    assert.ok(store.snapshot.unlockedLooks.includes(id));
+    assert.equal(store.snapshot.taskProgress, 7);
+    assert.equal(new ProgressStore().snapshot.selectedLook, id);
+  }
+  mockStorage();
+  const store = new ProgressStore();
+  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'split', 'meme67']);
+  for (const id of ['split', 'meme67']) {
+    store.selectLook(id);
+    assert.equal(new ProgressStore().snapshot.selectedLook, id);
+  }
+  assert.equal(JSON.parse(localStorage.getItem('whack-a-mouse.progress')).version, 3);
 });
 
 test('tasks and unlocked looks remain usable in memory when storage is unavailable', () => {
