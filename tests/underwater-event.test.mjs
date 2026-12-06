@@ -6,12 +6,12 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false } }
 after(() => vite.close());
 const { UNDERWATER_SCHEDULE, getUnderwaterStatus } = await vite.ssrLoadModule('/src/game/underwaterEvent.ts');
 
-const schedule = { ...UNDERWATER_SCHEDULE, enabled: true, days: [1] };
+const schedule = { ...UNDERWATER_SCHEDULE, enabled: true, days: [1], start: { hour: 18, minute: 0 } };
 const utc = Date.parse;
 
-test('public event is disabled and needs at least one selected day', () => {
+test('a disabled event or an empty schedule produces no boundary', () => {
   const at = utc('2026-12-07T08:00:00Z');
-  assert.deepEqual(getUnderwaterStatus(at), { active: false });
+  assert.deepEqual(getUnderwaterStatus(at, { ...schedule, enabled: false }), { active: false });
   assert.deepEqual(getUnderwaterStatus(at, { ...schedule, days: [] }), { active: false });
 });
 

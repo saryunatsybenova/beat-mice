@@ -201,7 +201,7 @@ body { overflow: hidden; }
   padding: 16px;
   background: var(--veil);
 }
-.game-menu-card, .game-window, .legend, .garden-dialog {
+.game-menu-card, .game-window, .game-settings, .legend, .garden-dialog {
   color: var(--window-ink);
   background: var(--window-paper);
   box-shadow: var(--window-shadow);
@@ -214,8 +214,8 @@ body { overflow: hidden; }
   border-radius: 28px;
   text-align: center;
 }
-.game-menu-card { container-type: inline-size; }
-:is(.game-menu-card, .game-window) button {
+.game-menu-card { position: relative; container-type: inline-size; }
+:is(.game-menu-card, .game-settings, .game-window) button {
   min-width: 44px;
   min-height: 44px;
   max-width: 100%;
@@ -229,24 +229,58 @@ body { overflow: hidden; }
   cursor: pointer;
   touch-action: manipulation;
 }
-:is(.game-menu-card, .game-window) button:hover { background: var(--window-hover); }
-:is(.game-menu-card, .game-window) button:active { background: var(--window-active); }
-:is(.game-menu-card, .game-window, .legend, .garden-dialog) button:focus-visible {
+:is(.game-menu-card, .game-settings, .game-window) button:hover { background: var(--window-hover); }
+:is(.game-menu-card, .game-settings, .game-window) button:active { background: var(--window-active); }
+:is(.game-menu-card, .game-settings, .game-window, .legend, .garden-dialog) button:focus-visible {
   outline: 2px solid var(--window-accent);
   outline-offset: 2px;
 }
-.game-menu-settings {
+.game-menu-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+.game-menu-card .game-menu-settings {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+}
+.game-settings-gear { font-family: 'Segoe UI Symbol', sans-serif; font-size: 21px; line-height: 1; }
+.game-settings {
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 14px 18px 16px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  overscroll-behavior: contain;
+}
+.game-settings::backdrop { background: var(--backdrop); }
+.game-settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.game-settings h2 { margin: 0; font-size: 23px; }
+.game-settings-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block: 9px;
+  border-top: 1px solid var(--divider);
 }
-:is(.game-menu-language, .game-menu-theme) { display: flex; flex-wrap: wrap; gap: 4px; }
-:is(.game-menu-language, .game-menu-theme) button { padding-inline: 8px; font-size: 15px; }
-:is(.game-menu-language, .game-menu-theme) button[aria-pressed="true"] { background: var(--window-active); }
-.game-menu-sound { display: block; width: 130px; }
+.game-settings-row > span { font-weight: 700; }
+.game-settings-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-settings-options button { padding-inline: 10px; font-size: 15px; }
+.game-settings-options button[aria-pressed="true"] {
+  background: var(--window-active);
+  box-shadow: inset 0 0 0 1px var(--window-outline);
+}
 :is(.game-menu-art, .game-result-art) .legend-icon {
   display: block;
   width: 104px;
@@ -257,13 +291,89 @@ body { overflow: hidden; }
 .game-menu-card h1, .game-window h2 { margin: 6px 0 0; font-weight: 700; line-height: 1.12; }
 .game-menu-card h1 { font-size: clamp(32px, 9vw, 46px); }
 .game-menu-card p, .game-window p { margin: 12px 0 0; color: var(--window-copy); font-size: 18px; line-height: 1.35; }
-.game-menu-card .game-menu-event {
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--tile);
-  color: var(--window-accent);
+.game-menu-poster {
+  position: relative;
+  width: 100%;
+  margin: 23px auto 0;
+  padding: 15px 16px 14px;
+  border: 1px solid #e8cf99;
+  border-radius: 4px 8px 6px 4px;
+  background: linear-gradient(155deg, #fff8e4, #ffefc9);
+  box-shadow: 1px 5px 13px rgb(65 47 28 / 17%);
+  color: #47321e;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.game-menu-poster::before {
+  position: absolute;
+  top: -8px;
+  left: 37%;
+  width: 64px;
+  height: 17px;
+  background: rgb(231 197 119 / 59%);
+  clip-path: polygon(3% 0, 100% 5%, 96% 100%, 0 92%);
+  transform: rotate(-6deg);
+  pointer-events: none;
+  content: '';
+}
+.game-menu-poster h2 {
+  margin: 0 37px 0 0;
+  font-size: 24px;
+  line-height: 1.08;
+}
+.game-menu-poster :is(.game-event-weekends, .game-event-time) {
+  margin: 6px 0 0;
+  color: #614c31;
   font-size: 15px;
+  line-height: 1.3;
+}
+.game-menu-poster .game-event-time { color: #3a4b41; font-weight: 700; text-wrap: balance; }
+.game-event-live {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: #16483d;
+  background: #d3ead5;
+  font-size: 14px;
   font-weight: 700;
+}
+.game-event-live[hidden] { display: none; }
+.game-event-bubbles {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  display: block;
+  width: 31px;
+  height: 35px;
+  pointer-events: none;
+}
+.game-event-bubbles i {
+  position: absolute;
+  display: block;
+  border: 1px solid #488a91;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fffef2 12%, #bbe2da 28%, #97cace);
+}
+.game-event-bubbles i:nth-child(1) { width: 17px; height: 17px; left: 1px; bottom: 1px; }
+.game-event-bubbles i:nth-child(2) { width: 11px; height: 11px; right: 0; top: 0; }
+.game-event-bubbles i:nth-child(3) { width: 7px; height: 7px; right: 2px; bottom: 4px; }
+@media (min-width: 840px) {
+  .game-menu-with-poster {
+    --poster-width: 264px;
+    --poster-gap: 35px;
+    padding-inline-end: calc(16px + var(--poster-width) + var(--poster-gap));
+  }
+  .game-menu-poster {
+    position: absolute;
+    inset-inline-start: calc(100% + var(--poster-gap));
+    inset-block-start: 50%;
+    width: var(--poster-width);
+    margin: 0;
+    padding: 23px 18px 19px;
+    transform: translateY(-50%) rotate(3deg);
+  }
+  .game-menu-poster h2 { font-size: 26px; }
 }
 .game-menu-stats {
   display: grid;

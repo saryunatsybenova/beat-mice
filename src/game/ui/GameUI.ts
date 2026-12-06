@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { GameStage, GameState, TransitionStage } from '../GameState';
 import { BALANCE, GARDEN_REWARDS, MOUSE_LOOKS } from '../settings';
 import { COLORS, EVENT_ACCENTS, ANIMATION, getSeason, getTheme, getThemeColors, selectTheme, THEMES } from '../theme';
-import { formatUnderwaterBoundary, type UnderwaterStatus } from '../underwaterEvent';
+import { formatUnderwaterBoundary, UNDERWATER_SCHEDULE, type UnderwaterStatus } from '../underwaterEvent';
 import { makeCheeseCoin, makeMagicFlower, makeShield } from '../visuals';
 import { panel, makeText } from './widgets';
 import { fishIcon, Legend } from './Legend';
@@ -614,38 +614,78 @@ export class GameUI {
     return overlay;
   }
 
-  showMenu(): void {
+  showMenu(settingsOpen = false): void {
     const menu = document.createElement('div');
     menu.className = 'game-menu';
     const { bestScore, totalPoints } = this.getProgress();
     menu.innerHTML = `
       <section class="game-menu-card" aria-labelledby="game-menu-title">
-        <div class="game-menu-settings">
-          <div class="game-menu-language" role="group" aria-label="${t('language')}">
-            ${LANGUAGES.map(({ id, name }) => `<button type="button" lang="${id}" data-language="${id}"
-              aria-pressed="${id === getLanguage()}">${name}</button>`).join('')}
-          </div>
-          <button type="button" class="game-menu-sound"></button>
-          <div class="game-menu-theme" role="group" aria-label="${t('theme')}">
-            ${THEMES.map(id => `<button type="button" data-season="${id}" aria-pressed="${id === getSeason()}">${t(`theme.${id}`)}</button>`).join('')}
-          </div>
+        <div class="game-menu-toolbar">
+          <button type="button" class="game-menu-settings" aria-haspopup="dialog" aria-controls="game-settings" aria-expanded="false">
+            <span class="game-settings-gear" aria-hidden="true">⚙︎</span>${t('settings')}
+          </button>
         </div>
         <div class="game-menu-art"></div>
         <h1 id="game-menu-title">${t('gameTitle')}</h1>
         <p><span class="game-menu-hint"></span><br>${t('menuHintEnd')}</p>
-        <p class="game-menu-event" role="status" hidden></p>
         <dl class="game-menu-stats">
           <div><dt>${t('record')}</dt><dd>${formatNumber(bestScore)}</dd></div>
           <div><dt>${t('total')}</dt><dd>${formatNumber(totalPoints)}</dd></div>
         </dl>
         <button type="button" class="game-menu-play">${t('play')}</button>
+        <aside class="game-menu-poster" aria-labelledby="game-event-title" hidden>
+          <span class="game-event-bubbles" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h2 id="game-event-title">${t('underwater.title')}</h2>
+          <p class="game-event-weekends" hidden>${t('underwater.weekends')}</p>
+          <div role="status" class="game-event-status">
+            <span class="game-event-live" hidden>${t('underwater.now')}</span>
+            <p class="game-event-time"></p>
+          </div>
+        </aside>
         <nav class="game-menu-links" aria-label="${t('gameSections')}">
           <div><button type="button"></button></div>
           <button type="button">${t('garden')}</button>
           <button type="button">${t('collection')}</button>
         </nav>
         <p class="game-menu-controls">${t('controls')}</p>
-      </section>`;
+      </section>
+      <dialog class="game-settings" id="game-settings" aria-labelledby="game-settings-title">
+        <header>
+          <h2 id="game-settings-title">${t('settings')}</h2>
+          <form method="dialog"><button type="submit" class="game-settings-close" autofocus>${t('close')}</button></form>
+        </header>
+        <div class="game-settings-row" role="group" aria-labelledby="game-settings-sound">
+          <span id="game-settings-sound">${t('settings.sound')}</span>
+          <div class="game-settings-options">
+            <button type="button" data-sound="on" aria-pressed="${this.actions.soundEnabled()}">${t('soundOn')}</button>
+            <button type="button" data-sound="off" aria-pressed="${!this.actions.soundEnabled()}">${t('soundOff')}</button>
+          </div>
+        </div>
+        <div class="game-settings-row" role="group" aria-labelledby="game-settings-language">
+          <span id="game-settings-language">${t('settings.language')}</span>
+          <div class="game-settings-options">
+            ${LANGUAGES.map(({ id, name }) => `<button type="button" lang="${id}" data-language="${id}"
+              aria-pressed="${id === getLanguage()}">${name}</button>`).join('')}
+          </div>
+        </div>
+        <div class="game-settings-row" role="group" aria-labelledby="game-settings-theme">
+          <span id="game-settings-theme">${t('settings.theme')}</span>
+          <div class="game-settings-options">
+            ${THEMES.map(id => `<button type="button" data-season="${id}" aria-pressed="${id === getSeason()}">${t(`theme.${id}`)}</button>`).join('')}
+          </div>
+        </div>
+      </dialog>`;
+    const settings = menu.querySelector<HTMLDialogElement>('.game-settings')!;
+    const settingsButton = menu.querySelector<HTMLButtonElement>('.game-menu-settings')!;
+    const openSettings = () => {
+      settings.showModal();
+      settingsButton.setAttribute('aria-expanded', 'true');
+    };
+    settingsButton.addEventListener('click', openSettings);
+    settings.addEventListener('close', () => {
+      settingsButton.setAttribute('aria-expanded', 'false');
+      settingsButton.focus();
+    });
     for (const { id } of LANGUAGES) {
       menu.querySelector(`[data-language="${id}"]`)!.addEventListener('click', () => this.changeLanguage(id));
     }
@@ -660,13 +700,14 @@ export class GameUI {
         }
       });
     }
-    const sound = menu.querySelector<HTMLButtonElement>('.game-menu-sound')!;
-    const updateSound = () => { sound.textContent = t(this.actions.soundEnabled() ? 'soundOn' : 'soundOff'); };
-    updateSound();
-    sound.addEventListener('click', () => {
-      this.actions.toggleSound();
-      updateSound();
-    });
+    const soundButtons = settings.querySelectorAll<HTMLButtonElement>('[data-sound]');
+    for (const button of soundButtons) {
+      button.addEventListener('click', () => {
+        const enabled = button.dataset.sound === 'on';
+        if (this.actions.soundEnabled() !== enabled) this.actions.toggleSound();
+        for (const option of soundButtons) option.setAttribute('aria-pressed', String(option === button));
+      });
+    }
     menu.querySelector('.game-menu-play')!.addEventListener('click', this.actions.start);
     const [legend, garden, collection] = menu.querySelectorAll('.game-menu-links button');
     legend.addEventListener('click', () => (this.legend ??= new Legend(this.scene)).open());
@@ -677,6 +718,7 @@ export class GameUI {
       (this.collection ??= new Collection(this.scene, this.progress)).open(false);
     });
     this.mountOverlay(menu);
+    if (settingsOpen) openSettings();
     this.updateUnderwaterMenu(this.underwaterStatus);
   }
 
@@ -694,8 +736,14 @@ export class GameUI {
       this.garden?.refreshTheme();
       this.collection?.refresh();
     }
-    const notice = menu.querySelector<HTMLElement>('.game-menu-event')!;
-    notice.hidden = !status.preview && status.boundary === undefined;
+    const poster = menu.querySelector<HTMLElement>('.game-menu-poster')!;
+    poster.hidden = !status.preview && status.boundary === undefined;
+    menu.classList.toggle('game-menu-with-poster', !poster.hidden);
+    const weekends = poster.querySelector<HTMLElement>('.game-event-weekends')!;
+    const days = new Set(UNDERWATER_SCHEDULE.days);
+    weekends.hidden = status.preview === true || days.size !== 2 || !days.has(0) || !days.has(6);
+    poster.querySelector<HTMLElement>('.game-event-live')!.hidden = !status.active || status.preview === true;
+    const notice = poster.querySelector<HTMLElement>('.game-event-time')!;
     const copy = status.preview ? t('underwater.preview')
       : status.boundary !== undefined ? t(status.active ? 'underwater.active' : 'underwater.next', {
         time: formatUnderwaterBoundary(status.boundary, getLanguage()),
@@ -720,7 +768,7 @@ export class GameUI {
     this.updatePauseLabels();
     this.hud.destroy();
     this.createHud();
-    this.showMenu();
+    this.showMenu(true);
     this.overlay?.querySelector<HTMLButtonElement>(`[data-language="${language}"]`)?.focus();
   }
 
