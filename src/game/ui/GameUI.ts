@@ -24,7 +24,7 @@ interface UIActions {
   musicEnabled: () => boolean; setMusicEnabled: (enabled: boolean) => void;
 }
 
-const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5: '#874a38' } as const;
+const STAGE_COLORS = ['#7a705b', '#8a542f', '#527d48', '#79507f', '#874a38'] as const;
 
 /** HUD, всплывающие подсказки и экраны. Не изменяет игровые правила. */
 export class GameUI {
@@ -122,7 +122,7 @@ export class GameUI {
   }
 
   showStage(stage: GameStage): void {
-    this.stageText.setText(t(stage === 4 ? 'phaseFour' : 'phase', { stage })).setColor(getThemeColors().stage[stage - 1]);
+    this.stageText.setText(t(stage === 4 ? 'phaseFour' : 'phase', { stage })).setColor(getThemeColors().stage[Math.min(stage, 5) - 1]);
   }
 
   updateGardenEvent(event?: Readonly<GardenEvent>): void {
@@ -224,13 +224,14 @@ export class GameUI {
     const centerY = h / 2 + 28;
     const layer = this.scene.add.container(0, 0).setDepth(5);
     const palette = getThemeColors();
-    const tint = stage === 5 ? palette.phase5Tint : stage === 4 ? palette.phase4Tint : palette.phase2Tint;
+    const tint = stage >= 5 ? palette.phase5Tint : stage === 4 ? palette.phase4Tint : palette.phase2Tint;
     const wave = this.scene.add.graphics()
       .lineStyle(5, tint, 0.28)
       .strokeCircle(w / 2, centerY, Math.min(42, w * 0.09));
     const titleSize = Math.min(42, w * 0.09);
+    const colors = getTheme() === 'summer' ? STAGE_COLORS : palette.stage;
     const title = makeText(this.scene, w / 2, centerY - (stage === 3 ? 0 : 18), t('phase', { stage }), titleSize,
-      getTheme() !== 'summer' ? palette.stage[stage - 1] : stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
+      colors[Math.min(stage, 5) - 1], 0.5, 0.5);
     const labels = [title];
     if (stage !== 3) {
       labels.push(makeText(this.scene, w / 2, centerY + 28, themeText(`phaseSubtitle.${stage}`),
@@ -821,6 +822,7 @@ export class GameUI {
         <dt>${t('roundScore')}</dt><dd>${formatNumber(result.score)}</dd>
       </dl>
       <p class="game-result-series">${t('bestStreak', { streak: result.bestStreak })}</p>
+      <p class="game-result-summary">${t('highestPhase', { stage: result.gameStage })}</p>
       <p class="game-result-summary">${t('resultSummary', { best: result.bestScore, total: result.totalPoints })}</p>
       ${earned.length ? `<section class="game-result-rewards">
         <h3>${t('newReward')}</h3>

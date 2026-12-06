@@ -1,8 +1,11 @@
 import { BALANCE } from './settings';
 
 export type GamePhase = 'menu' | 'playing' | 'transition' | 'paused' | 'gameover';
-export type GameStage = keyof typeof BALANCE.phaseScores;
+export type GameStage = keyof typeof BALANCE.phases;
 export type TransitionStage = Exclude<GameStage, 1>;
+const TRANSITION_STAGES = (Object.keys(BALANCE.phases).map(Number) as GameStage[])
+  .filter((stage): stage is TransitionStage => stage !== 1)
+  .sort((a, b) => b - a);
 
 /** Состояние и правила партии. Не зависит от Phaser и не рисует интерфейс. */
 export class GameState {
@@ -21,10 +24,9 @@ export class GameState {
   private pausedPhase: 'playing' | 'transition' = 'playing';
 
   get spawnIntervalMs(): number {
-    const base = BALANCE.phases[this.gameStage === 1 ? 1 : 2].spawnIntervalMs;
-    return this.gameStage === 5 ? base * BALANCE.phase5SpawnMultiplier : base;
+    return BALANCE.phases[this.gameStage].spawnIntervalMs;
   }
-  get mouseVisibleMs(): number { return BALANCE.phases[this.gameStage === 1 ? 1 : 2].mouseVisibleMs; }
+  get mouseVisibleMs(): number { return BALANCE.phases[this.gameStage].mouseVisibleMs; }
   get scoreMultiplier(): number {
     return this.gameStage >= 2 && this.streak >= BALANCE.streakThreshold ? BALANCE.streakMultiplier : 1;
   }
@@ -66,11 +68,10 @@ export class GameState {
     this.phase = this.pausedPhase;
   }
 
-  finishPhaseTransition(): { nextStage?: TransitionStage } | undefined {
-    if (this.phase !== 'transition') return;
-    const nextStage = this.advanceStage();
-    if (!nextStage) this.phase = 'playing';
-    return { nextStage };
+  finishPhaseTransition(): boolean {
+    if (this.phase !== 'transition') return false;
+    this.phase = 'playing';
+    return true;
   }
 
   get isTransitioning(): boolean {
@@ -100,9 +101,9 @@ export class GameState {
   }
 
   private advanceStage(): TransitionStage | undefined {
-    if (this.gameStage === 5) return;
-    const next = (this.gameStage + 1) as TransitionStage;
-    if (this.score >= BALANCE.phaseScores[next]) return (this.gameStage = next);
+    const reached = TRANSITION_STAGES.find(stage => stage > this.gameStage && this.score >= BALANCE.phases[stage].scoreThreshold);
+    if (reached !== undefined) this.gameStage = reached;
+    return reached;
   }
 
   activateShield(): boolean {

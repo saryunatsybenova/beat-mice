@@ -582,7 +582,7 @@ export class MouseField {
   private applyStageTint(): void {
     const { x, y, width, height, radius } = this.gardenBounds;
     const { phase5Tint, phase4Tint, phase2Tint } = getThemeColors();
-    const tint = this.gameStage === 5 ? phase5Tint : this.gameStage === 4 ? phase4Tint : phase2Tint;
+    const tint = this.gameStage >= 5 ? phase5Tint : this.gameStage === 4 ? phase4Tint : phase2Tint;
     this.phaseTint?.clear().fillStyle(tint)
       .fillRoundedRect(x, y, width, height, radius)
       .setAlpha(this.gameStage >= 2 ? BALANCE.phase2TintAlpha : 0);

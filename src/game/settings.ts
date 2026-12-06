@@ -1,4 +1,9 @@
 /** Правила и сложность. Параметры с суффиксом Ms задаются в миллисекундах. */
+const PHASE_2_TIMING = { spawnIntervalMs: 1_100, mouseVisibleMs: 1_000 };
+const PHASE_5_TIMING = { ...PHASE_2_TIMING, spawnIntervalMs: PHASE_2_TIMING.spawnIntervalMs * 0.8 };
+const LATE_PHASE_SPAWN_MULTIPLIER = 0.85;
+const PHASE_6_TIMING = { ...PHASE_5_TIMING, spawnIntervalMs: PHASE_5_TIMING.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER };
+
 export const BALANCE = {
   hitPoints: 1,
   missLives: 1,
@@ -6,8 +11,6 @@ export const BALANCE = {
   gridCols: 3,
   gridRows: 3,
   mouseHitRadius: 58,
-  phaseScores: { 1: 0, 2: 10, 3: 50, 4: 120, 5: 200 },
-  phase5SpawnMultiplier: 0.8,
   streakThreshold: 5,
   streakMultiplier: 2,
   falseMouseHitRadius: 118,
@@ -43,8 +46,17 @@ export const BALANCE = {
   phaseSignalSoundEnabled: true,
   phase2TintAlpha: 0.08,
   phases: {
-    1: { spawnIntervalMs: 1_400, mouseVisibleMs: 1_400 },
-    2: { spawnIntervalMs: 1_100, mouseVisibleMs: 1_000 },
+    1: { scoreThreshold: 0, spawnIntervalMs: 1_400, mouseVisibleMs: 1_400 },
+    2: { scoreThreshold: 10, ...PHASE_2_TIMING },
+    3: { scoreThreshold: 50, ...PHASE_2_TIMING },
+    4: { scoreThreshold: 120, ...PHASE_2_TIMING },
+    5: { scoreThreshold: 200, ...PHASE_5_TIMING },
+    6: { scoreThreshold: 300, ...PHASE_6_TIMING },
+    7: {
+      scoreThreshold: 450,
+      spawnIntervalMs: PHASE_6_TIMING.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER,
+      mouseVisibleMs: PHASE_5_TIMING.mouseVisibleMs * 0.9,
+    },
   },
 } as const;
 
@@ -91,8 +103,6 @@ export const GARDEN_VISITORS = {
     1: [],
     2: ['butterfly'],
     3: ['butterfly', 'hedgehog', 'cat', 'koala'],
-    4: ['butterfly', 'hedgehog', 'cat', 'koala'],
-    5: ['butterfly', 'hedgehog', 'cat', 'koala'],
   },
   minRouteScale: 0.68,
   entryMargin: 66,

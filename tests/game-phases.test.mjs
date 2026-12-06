@@ -7,10 +7,13 @@ after(() => vite.close());
 const { GameState } = await vite.ssrLoadModule('/src/game/GameState.ts');
 const { BALANCE } = await vite.ssrLoadModule('/src/game/settings.ts');
 
-test('party score crosses each phase boundary once and the base interval changes only in phase 5', () => {
+test('each phase starts once at its score threshold and uses its configured timing', () => {
   const state = new GameState();
   state.start();
-  for (const [stage, threshold] of [[2, 10], [3, 50], [4, 120], [5, 200]]) {
+  for (const [stage, threshold, interval, visible] of [
+    [2, 10, 1100, 1000], [3, 50, 1100, 1000], [4, 120, 1100, 1000], [5, 200, 880, 1000],
+    [6, 300, 748, 1000], [7, 450, 635.8, 900],
+  ]) {
     state.score = threshold - 2;
     state.streak = 0;
     assert.equal(state.hit().enteredPhase, undefined);
@@ -19,13 +22,14 @@ test('party score crosses each phase boundary once and the base interval changes
     assert.equal(state.hit().enteredPhase, stage);
     assert.equal(state.score, threshold);
     assert.equal(state.phase, 'transition');
-    state.finishPhaseTransition();
+    assert.equal(state.spawnIntervalMs, interval);
+    assert.equal(state.mouseVisibleMs, visible);
+    assert.equal(state.finishPhaseTransition(), true);
     assert.equal(state.gameStage, stage);
     assert.equal(state.phase, 'playing');
   }
-  assert.equal(state.spawnIntervalMs, 880);
-  assert.equal(state.mouseVisibleMs, BALANCE.phases[2].mouseVisibleMs);
   assert.equal(state.hit().enteredPhase, undefined);
+  assert.equal(state.spawnIntervalMs, 635.8);
   state.reset();
   assert.equal(state.gameStage, 1);
   assert.equal(state.spawnIntervalMs, 1_400);
@@ -42,7 +46,7 @@ test('a bonus reward can jump past phase 5 and pausing leaves the transition int
   const lives = state.lives;
   assert.deepEqual(state.hit(BALANCE.goldenHitPoints), { points: 20, coinBonus: 10, enteredPhase: 5 });
   state.pause();
-  assert.equal(state.finishPhaseTransition(), undefined);
+  assert.equal(state.finishPhaseTransition(), false);
   state.resume();
   state.finishPhaseTransition();
   assert.equal(state.score, 214);
@@ -52,16 +56,29 @@ test('a bonus reward can jump past phase 5 and pausing leaves the transition int
   assert.equal(state.hasShield, true);
 });
 
-test('one reward crossing several thresholds chains all transitions before playing again', () => {
+test('a single reward selects the highest reached phase and only one transition', () => {
   const state = new GameState();
   state.start();
-  assert.equal(state.hit(210).enteredPhase, 2);
-  for (const stage of [3, 4, 5]) {
-    assert.equal(state.phase, 'transition');
-    assert.equal(state.finishPhaseTransition().nextStage, stage);
-    assert.equal(state.gameStage, stage);
-  }
-  assert.equal(state.finishPhaseTransition().nextStage, undefined);
+  assert.equal(state.hit(210).enteredPhase, 5);
+  assert.equal(state.gameStage, 5);
+  assert.equal(state.phase, 'transition');
+  assert.equal(state.finishPhaseTransition(), true);
   assert.equal(state.phase, 'playing');
   assert.equal(state.score, 210);
+});
+
+test('299 to 450 applies phase 7 immediately and never reapplies its multipliers', () => {
+  const state = new GameState();
+  state.start();
+  assert.equal(state.hit(299).enteredPhase, 5);
+  state.finishPhaseTransition();
+  assert.equal(state.hit(151).enteredPhase, 7);
+  assert.equal(state.score, 450);
+  assert.equal(state.spawnIntervalMs, 635.8);
+  assert.equal(state.mouseVisibleMs, 900);
+  assert.equal(state.finishPhaseTransition(), true);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(state.hit().enteredPhase, undefined);
+    assert.equal(state.spawnIntervalMs, 635.8);
+  }
 });

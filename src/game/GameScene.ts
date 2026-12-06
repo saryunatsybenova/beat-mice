@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import bubblePopUrl from '../../bubble.mp3?url';
-import { GameState, type TransitionStage } from './GameState';
+import { GameState, type GameStage, type TransitionStage } from './GameState';
 import { BackgroundMusic } from './BackgroundMusic';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenEvents, type GardenEvent } from './GardenEvents';
@@ -404,7 +404,7 @@ export class GameScene extends Phaser.Scene {
     if (reward.coinBonus > 0) this.ui.showCoinSpent();
     this.field.clearMouse(hole, true);
     this.playMouseSound('caught');
-    if (reward.enteredPhase) this.startPhaseTransition(reward.enteredPhase);
+    if (reward.enteredPhase) this.startPhaseTransition(phase, reward.enteredPhase);
     if (this.state.streak === BALANCE.streakThreshold) this.ui.showStreakNotice(true);
     else this.ui.updateStreak();
   }
@@ -424,7 +424,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private startPhaseTransition(stage: TransitionStage): void {
+  private startPhaseTransition(previousStage: GameStage, stage: TransitionStage): void {
     if (this.eventWarningTimer) this.eventWarningTimer.paused = true;
     this.stopSignal();
     this.updateEventPresentation();
@@ -432,10 +432,6 @@ export class GameScene extends Phaser.Scene {
     this.visitors.hide();
     this.field.clearMice(true);
     this.field.setItemsVisible(false);
-    this.playPhaseTransition(stage);
-  }
-
-  private playPhaseTransition(stage: TransitionStage): void {
     this.field.setStage(stage);
     this.field.shake(BALANCE.phaseShakeMs, BALANCE.phaseShakeAmplitude);
     this.ui.showStage(stage);
@@ -443,21 +439,15 @@ export class GameScene extends Phaser.Scene {
     this.playPhaseSignal(stage);
     this.phaseTransitionTimer = this.time.delayedCall(BALANCE.phaseTransitionMs, () => {
       this.phaseTransitionTimer = undefined;
-      const transition = this.state.finishPhaseTransition();
-      if (!transition) return;
+      if (!this.state.finishPhaseTransition()) return;
       this.ui.hidePhaseTransition();
-      if (stage === 2) {
+      if (previousStage === 1) {
         this.visitors.startCounting(this.mouseAppearances);
         this.gardenEvents.startCounting(this.mouseAppearances);
       }
-      if (stage === 3) {
+      if (previousStage < 3 && stage >= 3) {
         this.nextItemAt = this.mouseAppearances + BALANCE.phase3FirstItemAppearances;
       }
-      if (transition.nextStage) {
-        this.playPhaseTransition(transition.nextStage);
-        return;
-      }
-
       this.field.setItemsVisible(true);
       if (this.eventWarningTimer) this.eventWarningTimer.paused = false;
       this.updateEventPresentation();
@@ -498,7 +488,7 @@ export class GameScene extends Phaser.Scene {
       this.gardenEvents.onMouseAppeared(this.mouseAppearances);
       if (!this.gardenEvents.current) {
         this.eventEffects.clear();
-        if (event.type === 'invasion') this.field.setSpawnInterval(this.spawnIntervalMs);
+        this.field.setSpawnInterval(this.spawnIntervalMs);
       }
       this.updateEventPresentation();
     }
