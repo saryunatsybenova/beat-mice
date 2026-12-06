@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE, GARDEN_EVENTS } from './settings';
 import { COLORS, getTheme, getThemeColors, EVENT_ACCENTS, ANIMATION, CELL_SIZE, HOLE_RADIUS } from './theme';
 import { makeText, panel } from './ui/widgets';
-import { makeMouse, makePredictionMarker, makeUsefulItem, type MouseType, type UsefulItemType } from './visuals';
+import { makeTarget, makePredictionMarker, makeUsefulItem, type MouseType, type UsefulItemType } from './visuals';
 import type { GameStage } from './GameState';
 import type { GardenEventType } from './GardenEvents';
 import type { MouseLook } from './personalTasks';
@@ -284,7 +284,7 @@ export class MouseField {
 
   private placeMouse(hole: Hole, visibleMs: number, { type, convertedByClover }: MousePlan,
     predicted: boolean): void {
-    const appearance = makeMouse(this.scene, hole.x, hole.y, type, this.mouseLook);
+    const appearance = makeTarget(this.scene, hole.x, hole.y, type, this.mouseLook);
     const mouse = appearance.object;
     mouse.setScale(0.2).setAlpha(0);
     this.scene.tweens.add({ targets: mouse, scale: 1, alpha: 1, duration: ANIMATION.appear, ease: 'Back.out' });
@@ -319,7 +319,7 @@ export class MouseField {
     const badge = this.scene.add.container(0, y);
     const background = this.scene.add.graphics().fillStyle(COLORS.cream)
       .fillRoundedRect(-22, -11, 44, 22, 10);
-    const mouse = makeMouse(this.scene, -10, 2).object.setScale(0.16);
+    const mouse = makeTarget(this.scene, -10, 2).object.setScale(0.16);
     const text = makeText(this.scene, 9, 0, '', 15, COLORS.ink, 0.5, 0.5).setFontStyle('bold');
     badge.add([background, mouse, text]);
     parent.add(badge);
@@ -488,6 +488,26 @@ export class MouseField {
     this.ground.add(this.phaseTint);
     this.eventRim = this.scene.add.graphics();
     this.ground.add(this.eventRim);
+    if (getTheme() === 'sea') {
+      const seabed = this.scene.add.graphics();
+      for (let i = 0; i < 5; i++) {
+        const px = i % 2 ? x + width - 25 : x + 25;
+        const py = y + 67 + i * (height - 110) / 5;
+        seabed.fillStyle(0xc8ad7b, 0.5).fillEllipse(px, py, 30, 8);
+        for (const sway of [-1, 0, 1]) {
+          seabed.lineStyle(3, i % 2 ? 0x4e9e85 : 0x619c71, 0.76)
+            .beginPath().moveTo(px, py).lineTo(px + sway * 5, py - 9)
+            .lineTo(px + sway * 3, py - 20).lineTo(px + sway * 11, py - 29).strokePath();
+        }
+      }
+      for (let i = 0; i < 36; i++) {
+        const px = x + 25 + i * 139 % (width - 50);
+        const py = y + 28 + i * 83 % (height - 56);
+        seabed.fillStyle(0xab8860, 0.25).fillCircle(px, py, 1 + i % 3 / 2);
+      }
+      this.ground.add(seabed);
+      return;
+    }
     if (getTheme() === 'winter') {
       const snow = this.scene.add.graphics();
       for (let i = 0; i < 6; i++) {

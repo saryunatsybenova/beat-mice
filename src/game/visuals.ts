@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS } from './theme';
+import { COLORS, getTheme } from './theme';
 import type { MouseLook } from './personalTasks';
 
 export type MouseType = 'normal' | 'decoy' | 'friendly' | 'golden' | 'helmet';
@@ -24,6 +24,50 @@ const LOOK_COLORS = {
 const SPLIT_FUR = 0x968aa8;
 const GRADIENT_TOP = 0x58369d;
 const COSMETIC_STAR = 0xffedb5;
+
+export function makeTarget(scene: Phaser.Scene, x: number, y: number,
+  type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
+  return getTheme() === 'sea' ? makeFish(scene, x, y, type) : makeMouse(scene, x, y, type, look);
+}
+
+function makeFish(scene: Phaser.Scene, x: number, y: number, type: MouseType): MouseAppearance {
+  const fish = scene.add.container(x, y).setName(`sea-${type}`);
+  const angry = type === 'decoy';
+  const [body, fin, line, belly] = type === 'golden' ? [0xf5bd43, 0xd8872f, 0x865223, 0xffe6a3]
+    : angry ? [0xe6794a, 0xc6533f, 0x742f36, 0xffba83]
+    : type === 'friendly' ? [0x70cdb3, 0x36a794, 0x25616a, 0xcdf4da]
+    : [0x65bfe5, 0x4398cc, 0x235276, 0xbfeafb];
+  const art = scene.add.graphics();
+  art.fillStyle(0x443d32, 0.18).fillEllipse(0, 19, 88, 23);
+  const tail = [{ x: -27, y: -16 }, { x: -53, y: -38 }, { x: -50, y: -16 },
+    { x: -54, y: 7 }, { x: -25, y: -7 }];
+  const dorsal = angry
+    ? [{ x: -30, y: -32 }, { x: -21, y: -56 }, { x: -12, y: -47 }, { x: -5, y: -65 },
+      { x: 7, y: -49 }, { x: 15, y: -56 }, { x: 21, y: -36 }]
+    : [{ x: -29, y: -32 }, { x: -15, y: -52 }, { x: 0, y: -53 }, { x: 17, y: -36 }];
+  for (const shape of [tail, dorsal]) {
+    const points = shape.map(({ x, y }) => new Phaser.Math.Vector2(x, y));
+    art.fillStyle(fin).fillPoints(points, true).lineStyle(2.5, line).strokePoints(points, true);
+  }
+  art.fillStyle(body).fillEllipse(4, -13, 88, 65).lineStyle(2.5, line).strokeEllipse(4, -13, 88, 65);
+  art.fillStyle(belly).fillEllipse(14, 2, 60, 27);
+  art.fillStyle(fin).fillEllipse(-13, -3, 22, 14).lineStyle(2, line, 0.7)
+    .lineBetween(-21, -2, -11, 0).lineBetween(-21, -6, -8, -5);
+  art.lineStyle(2, line, 0.55).beginPath().moveTo(-1, -28).lineTo(-4, -20).lineTo(-3, -12).strokePath();
+  art.fillStyle(0xfffcf4).fillEllipse(22, -22, 22, 23)
+    .fillStyle(0x19353f).fillCircle(25, -21, 6.5)
+    .fillStyle(0xffffff).fillCircle(27, -24, 2.4);
+  art.lineStyle(2.8, line).beginPath().moveTo(28, angry ? 2 : -1)
+    .lineTo(34, angry ? -2 : 3).lineTo(40, angry ? 1 : -2).strokePath();
+  if (angry) art.lineStyle(5, line).lineBetween(13, -33, 32, -25);
+  fish.add(art);
+  if (type === 'golden') addStar(fish, scene);
+  if (type === 'friendly') {
+    fish.add(makeMagicFlower(scene, 39, -38));
+    fish.add(makeFriendlyHeart(scene, 0, -57));
+  }
+  return { object: fish, helmet: type === 'helmet' ? addHelmet(fish, scene) : undefined };
+}
 
 export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
@@ -317,8 +361,13 @@ export function makePredictionMarker(scene: Phaser.Scene, x: number, y: number, 
   marker.add(icon);
   switch (type) {
     case 'normal':
-      icon.fillStyle(COLORS.holeInner).fillCircle(-5, -5, 4).fillCircle(5, -5, 4).fillEllipse(0, 2, 15, 13);
-      icon.fillStyle(COLORS.cream).fillCircle(-2.7, 1, 1).fillCircle(2.7, 1, 1);
+      if (getTheme() === 'sea') {
+        icon.fillStyle(0x296f9c).fillTriangle(-4, 0, -10, -5, -10, 5).fillEllipse(2, 0, 16, 11)
+          .fillStyle(COLORS.cream).fillCircle(6, -1, 1.4);
+      } else {
+        icon.fillStyle(COLORS.holeInner).fillCircle(-5, -5, 4).fillCircle(5, -5, 4).fillEllipse(0, 2, 15, 13);
+        icon.fillStyle(COLORS.cream).fillCircle(-2.7, 1, 1).fillCircle(2.7, 1, 1);
+      }
       break;
     case 'decoy':
       marker.add(makeNoTouch(scene, 0, 0).setScale(1.23));

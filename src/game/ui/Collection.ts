@@ -3,10 +3,10 @@ import { isCumulative, type MouseLook, type PersonalTask } from '../personalTask
 import type { ProgressStore } from '../ProgressStore';
 import { MOUSE_LOOKS, PERSONAL_TASKS } from '../settings';
 import { applyLookAtlas, lookIcon, looks } from './lookPreview';
-import { t } from '../localization';
+import { t, themeText } from '../localization';
 
 function requirement(task: PersonalTask): string {
-  return t(`taskGoal.${task.metric}`, { goal: task.goal });
+  return themeText(`taskGoal.${task.metric}`, { goal: task.goal });
 }
 
 export class Collection {
@@ -43,14 +43,18 @@ export class Collection {
   open(fromResult: boolean): void {
     if (this.dialog.open) return;
     this.dialog.querySelector('.legend-close')!.textContent = t(fromResult ? 'backToResult' : 'menu');
-    this.renderCards();
-    this.renderTask();
+    this.refresh();
     this.selectTab(false);
     this.dialog.showModal();
     this.scroll.scrollTop = 0;
   }
 
   destroy(): void { this.dialog.remove(); }
+
+  refresh(): void {
+    this.renderCards();
+    this.renderTask();
+  }
 
   private selectTab(task: boolean): void {
     this.list.hidden = task;

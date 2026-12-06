@@ -116,6 +116,20 @@ function landscape(g: Brush): void {
   }
 }
 
+function seaLandscape(g: Brush): void {
+  g.fillStyle(0x9fdae0).fillRect(0, 0, 720, 410)
+    .fillStyle(0xc0ebe7).fillEllipse(358, 136, 796, 404)
+    .fillStyle(0xe6ca8d).fillEllipse(360, 312, 730, 266)
+    .fillStyle(0xf4dca3).fillEllipse(360, 311, 690, 241);
+  for (const [x, y] of [[37, 264], [89, 190], [628, 213], [673, 277]]) {
+    g.fillStyle(0xc6aa75).fillEllipse(x, y, 46, 12);
+    for (const side of [-1, 0, 1]) {
+      g.lineStyle(5, 0x54a288).beginPath().moveTo(x, y).lineTo(x + 13 * side, y - 17)
+        .lineTo(x + 7 * side, y - 32).lineTo(x + 19 * side, y - 54).strokePath();
+    }
+  }
+}
+
 function winterLandscape(g: Brush): void {
   g.fillStyle(0xc3deed).fillRect(0, 0, 720, 410)
     .fillStyle(0xeff8fd).fillEllipse(362, 174, 816, 432)
@@ -166,7 +180,7 @@ function texture(scene: Phaser.Scene, key: string, width: number, height: number
 }
 
 export function rewardTexture(scene: Phaser.Scene, id: GardenRewardId): string {
-  const season = getTheme();
+  const season = getTheme() === 'winter' ? 'winter' : 'summer';
   return texture(scene, `garden-${season}-${id}`, 128, 100, g => {
     paint[id](g);
     if (season === 'winter') snowOnReward(g, id);
@@ -178,7 +192,7 @@ const images = new WeakMap<Phaser.Textures.Texture, string>();
 export function gardenImage(scene: Phaser.Scene, id?: GardenRewardId): string {
   const season = getTheme();
   const key = id ? rewardTexture(scene, id) : texture(scene, `garden-${season}-landscape`, 720, 410,
-    season === 'winter' ? winterLandscape : landscape);
+    season === 'sea' ? seaLandscape : season === 'winter' ? winterLandscape : landscape);
   const resource = scene.textures.get(key);
   let url = images.get(resource);
   if (!url) {
@@ -213,7 +227,7 @@ export class GardenDecor {
       ['sleepingCat', right, y(0.87), narrow ? 0.45 : 0.63],
       ['fireflies', x, y(0.22), narrow ? 0.45 : 0.65],
     ] as const;
-    const season = getTheme();
+    const season = getTheme() === 'winter' ? 'winter' : 'summer';
     for (const [id, px, py, scale] of positions) {
       if (!progress.unlockedRewards.includes(id) || progress.hiddenRewards.includes(id)) continue;
       if (narrow && (id === 'bench' || id === 'fountain')) continue;

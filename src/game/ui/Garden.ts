@@ -22,6 +22,7 @@ export class Garden {
   private readonly selectedImage: HTMLImageElement;
   private readonly entries = new Map<GardenRewardId, {
     spot: HTMLButtonElement; select: HTMLButtonElement; toggle: HTMLButtonElement; condition: HTMLElement;
+    art: HTMLImageElement;
   }>();
   private selected: GardenRewardId = GARDEN_REWARDS[0].id;
 
@@ -100,7 +101,7 @@ export class Garden {
       row.append(select, toggle);
       this.picture.append(spot);
       list.append(row);
-      this.entries.set(id, { spot, select, toggle, condition });
+      this.entries.set(id, { spot, select, toggle, condition, art });
     }
     document.body.append(this.dialog);
   }
@@ -121,6 +122,12 @@ export class Garden {
   }
 
   destroy(): void { this.dialog.remove(); }
+
+  refreshTheme(): void {
+    this.picture.style.backgroundImage = `url("${gardenImage(this.scene)}")`;
+    for (const [id, { art }] of this.entries) art.src = gardenImage(this.scene, id);
+    this.selectedImage.src = gardenImage(this.scene, this.selected);
+  }
 
   private refresh(): void {
     const { totalPoints, unlockedRewards, hiddenRewards } = this.progress.snapshot;

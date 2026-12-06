@@ -1,3 +1,5 @@
+import { getTheme } from './theme';
+
 export const LANGUAGES = [
   { id: 'ru', name: 'Русский' },
   { id: 'zh-CN', name: '简体中文' },
@@ -12,6 +14,44 @@ export const MESSAGES = {
   theme: ['Тема оформления', '游戏主题'],
   'theme.summer': ['Лето', '夏季'],
   'theme.winter': ['Зима', '冬季'],
+  'underwater.next': ['Подводный час · начало {time} (по Владивостоку)', '海底一小时 · {time} 开始（符拉迪沃斯托克时间）'],
+  'underwater.active': ['Подводный час идёт до {time} (по Владивостоку)', '海底一小时进行中 · {time} 结束（符拉迪沃斯托克时间）'],
+  'underwater.preview': ['Подводный час · предпросмотр', '海底一小时 · 预览'],
+  'sea.legend': ['Рыбки и предметы', '鱼与道具'],
+  'sea.mice': ['Рыбки', '鱼'],
+  'sea.menuHint': ['Нажимай на рыбок,', '快点击小鱼，'],
+  'sea.pauseMessage': ['Рыбки отдыхают.', '小鱼们歇一会儿。'],
+  'sea.phaseSubtitle.2': ['Рыбки наступают!', '鱼群来袭！'],
+  'sea.phaseSubtitle.4': ['Море полно сюрпризов!', '海底惊喜不断！'],
+  'sea.phaseSubtitle.5': ['Рыбки набирают темп!', '小鱼加快速度了！'],
+  'sea.event.invasion': ['Нашествие', '鱼群来袭'],
+  'sea.glassesNotice': ['Видишь, кто появится!', '提前看见下一条鱼！'],
+  'sea.cloverNotice': ['Три золотых шанса!', '三次变成金鱼的机会！'],
+  'sea.flowerNotice': ['Следующая рыбка с цветком поможет!', '下一条带花的鱼会帮你！'],
+  'sea.friendlyNotice': ['Рыбка с сердцем — нажимай!', '快点带爱心的小鱼！'],
+  'sea.coinNotice': ['Следующая рыбка принесёт +{bonus}!', '下一次抓到鱼额外 +{bonus} 分！'],
+  'sea.decoyWarning': ['Не нажимай на ложную рыбку!', '别点假鱼！'],
+  'sea.waitingForHoles': ['Ожидаем свободные углубления', '等待空沙坑'],
+  'sea.blocked': ['Закрыто углублений: {closed} · Осталось появлений: {remaining}', '封堵沙坑：{closed} 个 · 剩余出场：{remaining}'],
+  'sea.bigCheeseNotice': ['Закрываем три углубления!', '封住三个沙坑！'],
+  'sea.holeBlocked': ['Углубление закрыто!', '沙坑封住了！'],
+  'sea.itemDetail.cheese': ['Закрывает {holes} на {duration} рыбок.', '封堵 {holes}，持续 {duration}。'],
+  'sea.itemDetail.glasses': ['Заранее показывают тип следующих рыбок ({amount} предсказаний).', '提前显示接下来出现的鱼类，共 {amount} 次。'],
+  'sea.itemDetail.clover': ['Превращает обычных рыбок в золотых ({changes}).', '把普通鱼变成金鱼，可用 {changes}。'],
+  'sea.itemDetail.coin': ['Даёт ещё {points} за следующую поимку.', '下次抓到鱼时额外获得 {points}。'],
+  'sea.itemDetail.flower': ['Превращает следующую ложную рыбку в дружественную.', '把下一条假鱼变成友善鱼。'],
+  'sea.taskLabel.normal': ['Обычные рыбки', '普通鱼'],
+  'sea.taskLabel.golden': ['Золотые рыбки', '金鱼'],
+  'sea.taskLabel.helmet': ['Рыбки в касках', '头盔鱼'],
+  'sea.taskGoal.normal': ['Поймай обычных рыбок — {goal}.', '抓住 {goal} 条普通鱼。'],
+  'sea.taskGoal.golden': ['Поймай золотых рыбок — {goal}.', '抓住 {goal} 条金鱼。'],
+  'sea.taskGoal.helmet': ['Поймай рыбок в касках — {goal}.', '抓住 {goal} 条头盔鱼。'],
+  'fish.normal': ['Обычная рыбка', '普通鱼'],
+  'fish.decoy': ['Ложная рыбка', '假鱼'],
+  'fish.golden': ['Золотая рыбка', '金鱼'],
+  'fish.helmet': ['Рыбка в каске', '头盔鱼'],
+  'fish.friendly': ['Дружественная рыбка', '友善鱼'],
+  'sea.mouseDetail.helmet': ['Сбей каску и поймай рыбку. Базовая награда — {points}.', '先打掉头盔，再抓住它。基础得分为 {points}。'],
   soundOn: ['Звук: вкл.', '声音：开'],
   soundOff: ['Звук: выкл.', '声音：关'],
   menuHint: ['Нажимай на мышек,', '快点击老鼠，'],
@@ -196,6 +236,11 @@ export const MESSAGES = {
 } as const satisfies Record<string, readonly [string, string]>;
 
 type MessageKey = keyof typeof MESSAGES;
+
+export function themeText(key: MessageKey, values?: Record<string, string | number>): string {
+  const seaKey = `sea.${key}` as MessageKey;
+  return t(getTheme() === 'sea' && seaKey in MESSAGES ? seaKey : key, values);
+}
 type Unit = 'point' | 'life' | 'hole' | 'appearance' | 'error' | 'change';
 const LANGUAGE_KEY = 'whack-a-mouse.language';
 let language: Language = 'ru';

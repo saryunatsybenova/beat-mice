@@ -20,11 +20,13 @@ export const COLORS = {
 export const CELL_SIZE = 200;
 
 export const THEMES = ['summer', 'winter'] as const;
-export type Theme = typeof THEMES[number];
+type Season = typeof THEMES[number];
+type Theme = Season | 'sea';
 const THEME_STORAGE_KEY = 'whack-a-mouse.theme';
+let season: Season = 'summer';
 let theme: Theme = 'summer';
 
-function applyTheme(value: Theme): void {
+export function applyTheme(value: Theme): void {
   theme = value;
   document.documentElement.dataset.theme = value;
 }
@@ -32,15 +34,17 @@ function applyTheme(value: Theme): void {
 export function readTheme(): void {
   let saved: string | null = null;
   try { saved = localStorage.getItem(THEME_STORAGE_KEY); } catch { /* Storage is optional. */ }
-  applyTheme(saved === 'winter' ? 'winter' : 'summer');
+  season = saved === 'winter' ? 'winter' : 'summer';
+  applyTheme(season);
 }
 
-export function selectTheme(value: Theme): void {
-  applyTheme(value);
+export function selectTheme(value: Season): void {
+  season = value;
   try { localStorage.setItem(THEME_STORAGE_KEY, value); } catch { /* Apply for this session. */ }
 }
 
 export function getTheme(): Theme { return theme; }
+export function getSeason(): Season { return season; }
 
 const PALETTES = {
   summer: {
@@ -55,6 +59,15 @@ const PALETTES = {
     cream: 0xf7fcff, ink: 0x203b50, emptyHeart: 0xcfdee9,
     buttonPressed: 0x245574, hud: '#183f5c', streak: '#184d67',
     stage: ['#183f5c', '#224c66', '#235462', '#494267', '#32476f'],
+  },
+  sea: {
+    ...COLORS,
+    ground: 0x9fdae0, grass: 0xf0dda8, leaf: 0x5b9c8b,
+    phase2Tint: 0x68bbae, phase4Tint: 0x8dd3ca, phase5Tint: 0x74a9d2,
+    soil: 0xd7b67b, holeRim: 0xad895e, holeInner: 0x625747,
+    cream: 0xf3ffff, ink: 0x153b49, emptyHeart: 0xc3dfdf,
+    buttonPressed: 0x17606b, hud: '#134a58', streak: '#20524e',
+    stage: ['#134a58', '#23535c', '#2d5749', '#494267', '#32476f'],
   },
 };
 

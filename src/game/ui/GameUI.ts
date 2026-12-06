@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import type { GameStage, GameState, TransitionStage } from '../GameState';
 import { BALANCE, GARDEN_REWARDS, MOUSE_LOOKS } from '../settings';
-import { COLORS, EVENT_ACCENTS, ANIMATION, getTheme, getThemeColors, selectTheme, THEMES } from '../theme';
+import { COLORS, EVENT_ACCENTS, ANIMATION, getSeason, getTheme, getThemeColors, selectTheme, THEMES } from '../theme';
+import { formatUnderwaterBoundary, type UnderwaterStatus } from '../underwaterEvent';
 import { makeCheeseCoin, makeMagicFlower, makeShield } from '../visuals';
 import { panel, makeText } from './widgets';
-import { Legend } from './Legend';
+import { fishIcon, Legend } from './Legend';
 import { Garden } from './Garden';
 import { Collection } from './Collection';
 import { applyLookAtlas, lookIcon } from './lookPreview';
@@ -14,7 +15,7 @@ import type { ProgressStore } from '../ProgressStore';
 import type { PersonalTask } from '../personalTasks';
 import type { GardenEvent, GardenEventType } from '../GardenEvents';
 import type { MouseField } from '../MouseField';
-import { formatNumber, getLanguage, LANGUAGES, selectLanguage, t, type Language } from '../localization';
+import { formatNumber, getLanguage, LANGUAGES, selectLanguage, t, themeText, type Language } from '../localization';
 
 interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
@@ -26,6 +27,7 @@ const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5
 
 /** HUD, всплывающие подсказки и экраны. Не изменяет игровые правила. */
 export class GameUI {
+  private underwaterStatus: UnderwaterStatus = { active: false };
   private readonly pauseButton = document.createElement('button');
   private stageText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
@@ -133,7 +135,7 @@ export class GameUI {
   }
 
   showGardenEventIntro(type: GardenEventType): void {
-    const title = makeText(this.scene, 0, 0, t(`event.${type}`), 34, EVENT_ACCENTS[type].rimColor, 0.5, 0.5)
+    const title = makeText(this.scene, 0, 0, themeText(`event.${type}`), 34, EVENT_ACCENTS[type].rimColor, 0.5, 0.5)
       .setFontStyle('bold').setStroke('#4b2d21', 3).setLineSpacing(1).setDepth(12).setAlpha(0);
     this.positionEventHeadline(title);
     this.eventIntro = title;
@@ -162,7 +164,7 @@ export class GameUI {
   updateTask(task: PersonalTask | undefined, amount: number): void {
     this.taskText.setText(task
       ? amount >= task.goal ? t('taskTargetReached')
-        : t('taskPreview', { task: t(`taskLabel.${task.metric}`), amount, goal: task.goal })
+        : t('taskPreview', { task: themeText(`taskLabel.${task.metric}`), amount, goal: task.goal })
       : '').setVisible(task !== undefined && !this.topNotice);
   }
 
@@ -178,8 +180,8 @@ export class GameUI {
   updateBlockGroup(closed?: number, remaining?: number): void {
     this.blockGroupText.setVisible(closed !== undefined);
     if (closed === undefined) return;
-    this.blockGroupText.setText(remaining === undefined ? t('waitingForHoles') :
-      t(this.layoutWidth === 480 ? 'blockedCompact' : 'blocked', { closed, remaining }));
+    this.blockGroupText.setText(remaining === undefined ? themeText('waitingForHoles') :
+      themeText(this.layoutWidth === 480 ? 'blockedCompact' : 'blocked', { closed, remaining }));
   }
 
   showBigCheeseNotice(): void {
@@ -188,7 +190,7 @@ export class GameUI {
       this.destroyTransient(this.bigCheeseNotice);
     }
     const notice = makeText(this.scene, this.layoutWidth / 2, this.layoutHeight - 32,
-      t('bigCheeseNotice'), 17, getThemeColors().holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
+      themeText('bigCheeseNotice'), 17, getThemeColors().holeInner, 0.5, 0.5).setFontStyle('bold').setDepth(12);
     this.bigCheeseNotice = notice;
     this.transientEffects.add(notice);
     this.scene.tweens.add({
@@ -227,10 +229,10 @@ export class GameUI {
       .strokeCircle(w / 2, centerY, Math.min(42, w * 0.09));
     const titleSize = Math.min(42, w * 0.09);
     const title = makeText(this.scene, w / 2, centerY - (stage === 3 ? 0 : 18), t('phase', { stage }), titleSize,
-      getTheme() === 'winter' ? palette.stage[stage - 1] : stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
+      getTheme() !== 'summer' ? palette.stage[stage - 1] : stage === 2 ? '#8a542f' : STAGE_COLORS[stage], 0.5, 0.5);
     const labels = [title];
     if (stage !== 3) {
-      labels.push(makeText(this.scene, w / 2, centerY + 28, t(`phaseSubtitle.${stage}`),
+      labels.push(makeText(this.scene, w / 2, centerY + 28, themeText(`phaseSubtitle.${stage}`),
         Math.min(27, w * 0.06), '#fff8e9', 0.5, 0.5).setStroke('#654635', 5));
     }
     layer.add([wave, ...labels]);
@@ -311,7 +313,7 @@ export class GameUI {
   }
 
   showGlassesPickup(): void {
-    this.showTopNotice(t('glassesNotice'));
+    this.showTopNotice(themeText('glassesNotice'));
   }
 
   updateClover(remaining: number): void {
@@ -319,7 +321,7 @@ export class GameUI {
   }
 
   showCloverPickup(): void {
-    this.showTopNotice(t('cloverNotice'));
+    this.showTopNotice(themeText('cloverNotice'));
   }
 
   updateFlower(active: boolean): void {
@@ -327,11 +329,11 @@ export class GameUI {
   }
 
   showFlowerPickup(): void {
-    this.showTopNotice(t('flowerNotice'));
+    this.showTopNotice(themeText('flowerNotice'));
   }
 
   showFriendlyMouse(): void {
-    this.showTopNotice(t('friendlyNotice'));
+    this.showTopNotice(themeText('friendlyNotice'));
   }
 
   updateCoin(): void {
@@ -342,7 +344,7 @@ export class GameUI {
 
   showCoinPickup(): void {
     this.updateCoin();
-    this.showTopNotice(t('coinNotice', { bonus: BALANCE.cheeseCoinBonus }));
+    this.showTopNotice(themeText('coinNotice', { bonus: BALANCE.cheeseCoinBonus }));
   }
 
   showCoinSpent(): void {
@@ -413,7 +415,7 @@ export class GameUI {
     this.decoyWarning = warning;
     this.transientEffects.add(warning);
     warning.add(panel(this.scene, -width / 2, -24, width, 48, 14, getThemeColors().cream));
-    warning.add(makeText(this.scene, 0, 0, t('decoyWarning'),
+    warning.add(makeText(this.scene, 0, 0, themeText('decoyWarning'),
       Math.min(18, width / 24), getThemeColors().buttonPressed, 0.5, 0.5));
     this.scene.tweens.add({
       targets: warning, alpha: 0, delay: 500, duration: 500,
@@ -625,19 +627,20 @@ export class GameUI {
           </div>
           <button type="button" class="game-menu-sound"></button>
           <div class="game-menu-theme" role="group" aria-label="${t('theme')}">
-            ${THEMES.map(id => `<button type="button" data-season="${id}" aria-pressed="${id === getTheme()}">${t(`theme.${id}`)}</button>`).join('')}
+            ${THEMES.map(id => `<button type="button" data-season="${id}" aria-pressed="${id === getSeason()}">${t(`theme.${id}`)}</button>`).join('')}
           </div>
         </div>
         <div class="game-menu-art"></div>
         <h1 id="game-menu-title">${t('gameTitle')}</h1>
-        <p>${t('menuHint')}<br>${t('menuHintEnd')}</p>
+        <p><span class="game-menu-hint"></span><br>${t('menuHintEnd')}</p>
+        <p class="game-menu-event" role="status" hidden></p>
         <dl class="game-menu-stats">
           <div><dt>${t('record')}</dt><dd>${formatNumber(bestScore)}</dd></div>
           <div><dt>${t('total')}</dt><dd>${formatNumber(totalPoints)}</dd></div>
         </dl>
         <button type="button" class="game-menu-play">${t('play')}</button>
         <nav class="game-menu-links" aria-label="${t('gameSections')}">
-          <div><button type="button">${t('legend')}</button></div>
+          <div><button type="button"></button></div>
           <button type="button">${t('garden')}</button>
           <button type="button">${t('collection')}</button>
         </nav>
@@ -649,10 +652,8 @@ export class GameUI {
     for (const id of THEMES) {
       const option = menu.querySelector(`[data-season="${id}"]`)!;
       option.addEventListener('click', () => {
-        if (getTheme() === id) return;
+        if (getSeason() === id) return;
         selectTheme(id);
-        this.garden?.destroy();
-        this.garden = undefined;
         this.actions.refreshTheme();
         for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-season]')) {
           button.setAttribute('aria-pressed', String(button.dataset.season === id));
@@ -675,9 +676,38 @@ export class GameUI {
     collection.addEventListener('click', () => {
       (this.collection ??= new Collection(this.scene, this.progress)).open(false);
     });
-    menu.querySelector('.game-menu-art')!.append(lookIcon('standard'));
     this.mountOverlay(menu);
-    applyLookAtlas(this.scene, menu);
+    this.updateUnderwaterMenu(this.underwaterStatus);
+  }
+
+  updateUnderwaterMenu(status: UnderwaterStatus): void {
+    this.underwaterStatus = status;
+    const menu = this.overlay;
+    if (!menu?.classList.contains('game-menu')) return;
+    const season = getTheme();
+    if (menu.dataset.artTheme !== season) {
+      menu.dataset.artTheme = season;
+      menu.querySelector('.game-menu-hint')!.textContent = themeText('menuHint');
+      menu.querySelector('.game-menu-links button')!.textContent = themeText('legend');
+      this.renderTargetArt(menu, '.game-menu-art');
+      this.legend?.refreshTheme();
+      this.garden?.refreshTheme();
+      this.collection?.refresh();
+    }
+    const notice = menu.querySelector<HTMLElement>('.game-menu-event')!;
+    notice.hidden = !status.preview && status.boundary === undefined;
+    const copy = status.preview ? t('underwater.preview')
+      : status.boundary !== undefined ? t(status.active ? 'underwater.active' : 'underwater.next', {
+        time: formatUnderwaterBoundary(status.boundary, getLanguage()),
+      }) : '';
+    if (notice.textContent !== copy) notice.textContent = copy;
+  }
+
+  private renderTargetArt(overlay: HTMLElement, selector: string): void {
+    const sea = getTheme() === 'sea';
+    const icon = sea ? fishIcon(this.scene) : lookIcon('standard');
+    overlay.querySelector(selector)!.replaceChildren(icon);
+    if (!sea) applyLookAtlas(this.scene, icon);
   }
 
   private changeLanguage(language: Language): void {
@@ -697,7 +727,7 @@ export class GameUI {
   showPause(): void {
     const overlay = this.showWindow('game-window-pause', `
       <h2 id="game-window-title">${t('pauseTitle')}</h2>
-      <p>${t('pauseMessage')}<br>${t('pauseSaved')}</p>
+      <p>${themeText('pauseMessage')}<br>${t('pauseSaved')}</p>
       <p><strong>${t('pauseStats', { score: this.state.score, lives: this.state.lives })}</strong></p>`, [
       [t('continue'), this.actions.resume], [t('menu'), () => this.showAbandonConfirmation()],
     ]);
@@ -746,7 +776,7 @@ export class GameUI {
       </section>` : ''}`, [
       [t('restart'), leave(this.actions.restart)], [t('menu'), leave(this.actions.menu)],
     ]);
-    overlay.querySelector('.game-result-art')!.append(lookIcon('standard'));
+    this.renderTargetArt(overlay, '.game-result-art');
     if (task) overlay.querySelector('.game-result-task')!.prepend(lookIcon(task.reward));
     applyLookAtlas(this.scene, overlay);
   }

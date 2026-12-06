@@ -8,9 +8,10 @@ import { GardenDecor } from './gardenArt';
 import { MouseField, type Hole } from './MouseField';
 import { GameUI } from './ui/GameUI';
 import { availableItems, drawUsefulItem } from './itemBalance';
-import { t } from './localization';
+import { themeText } from './localization';
 import { BALANCE, GARDEN_EVENTS, GARDEN_EVENT_EFFECTS, GARDEN_REWARDS } from './settings';
-import { COLORS, getThemeColors } from './theme';
+import { COLORS, applyTheme, getSeason, getTheme, getThemeColors } from './theme';
+import { currentUnderwaterStatus } from './underwaterEvent';
 import { ProgressStore } from './ProgressStore';
 import type { PartyTask } from './personalTasks';
 import type { MouseType } from './visuals';
@@ -69,6 +70,11 @@ export class GameScene extends Phaser.Scene {
   private bestScoreAtGameStart = 0;
   private hadRecordAtGameStart = false;
   private showedRecordNotification = false;
+  private underwaterMenuTimer?: number;
+
+  private readonly onMenuVisibility = () => {
+    if (!document.hidden) this.refreshMenuTheme();
+  };
 
   constructor() {
     super('GameScene');
@@ -81,6 +87,7 @@ export class GameScene extends Phaser.Scene {
 
   create(data: { restartFrom?: AnalyticsRun } = {}): void {
     this.state.reset();
+    this.applyScheduledTheme(currentUnderwaterStatus().active);
     this.time.paused = false;
     this.phaseTransitionTimer?.remove();
     this.phaseTransitionTimer = undefined;
@@ -98,11 +105,7 @@ export class GameScene extends Phaser.Scene {
       restart: () => this.restartAfterDefeat(),
       menu: () => this.scene.restart({}),
       refreshDecor: () => this.refreshGardenDecor(),
-      refreshTheme: () => {
-        this.game.config.backgroundColor.setFromRGB(Phaser.Display.Color.IntegerToRGB(getThemeColors().ground));
-        this.visitors.clear();
-        this.layout();
-      },
+      refreshTheme: () => this.refreshMenuTheme(),
       soundEnabled: () => this.soundEnabled,
       toggleSound: () => this.toggleSound(),
     }, this.progress);
@@ -113,8 +116,37 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame, this);
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
-    this.ui.showMenu();
     if (data.restartFrom) this.startGame(data.restartFrom);
+    else {
+      document.addEventListener('visibilitychange', this.onMenuVisibility);
+      this.ui.showMenu();
+      this.refreshMenuTheme();
+    }
+  }
+
+  private applyScheduledTheme(underwater: boolean): boolean {
+    const theme = underwater ? 'sea' : getSeason();
+    if (getTheme() === theme) return false;
+    applyTheme(theme);
+    this.game.config.backgroundColor.setFromRGB(Phaser.Display.Color.IntegerToRGB(getThemeColors().ground));
+    return true;
+  }
+
+  private refreshMenuTheme(): void {
+    if (this.state.phase !== 'menu') return;
+    window.clearTimeout(this.underwaterMenuTimer);
+    const status = currentUnderwaterStatus();
+    if (this.applyScheduledTheme(status.active)) this.layout();
+    this.ui.updateUnderwaterMenu(status);
+    if (status.boundary !== undefined) {
+      this.underwaterMenuTimer = window.setTimeout(() => this.refreshMenuTheme(), Math.max(0, status.boundary - Date.now()));
+    }
+  }
+
+  private stopUnderwaterMenuUpdates(): void {
+    window.clearTimeout(this.underwaterMenuTimer);
+    this.underwaterMenuTimer = undefined;
+    document.removeEventListener('visibilitychange', this.onMenuVisibility);
   }
 
   update(_time: number, delta: number): void {
@@ -196,6 +228,8 @@ export class GameScene extends Phaser.Scene {
 
   private startGame(restartFrom?: AnalyticsRun): void {
     if (this.state.phase !== 'menu') return;
+    this.stopUnderwaterMenuUpdates();
+    if (this.applyScheduledTheme(currentUnderwaterStatus().active)) this.layout();
     this.unlockAudio();
     const progress = this.progress.snapshot;
     this.partyTask = this.progress.startTask();
@@ -611,7 +645,7 @@ export class GameScene extends Phaser.Scene {
     if (firstHole && group.expiresAt === undefined) {
       group.expiresAt = this.mouseAppearances + BALANCE.cheeseBlockAppearances;
       if (group.target === BALANCE.cheeseBlockedHoles.cheese) {
-        this.ui.feedback(firstHole.x, firstHole.y, t('holeBlocked'), getThemeColors().buttonPressed);
+        this.ui.feedback(firstHole.x, firstHole.y, themeText('holeBlocked'), getThemeColors().buttonPressed);
       }
     }
     this.updateBlockIndicators();
@@ -868,6 +902,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.stopUnderwaterMenuUpdates();
     this.run = undefined;
     this.partyTask = undefined;
     this.phaseTransitionTimer?.remove();

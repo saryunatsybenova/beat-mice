@@ -96,6 +96,49 @@
   --garden-detail: #edf5fa;
   --garden-selected: #deedf7;
 }
+:root[data-theme="sea"] {
+  --window-paper: #f3ffff;
+  --window-ink: #143747;
+  --window-copy: #284f5c;
+  --window-accent: #1c535f;
+  --window-button: #1c6275;
+  --window-outline: #428293;
+  --window-hover: #e2f5f4;
+  --window-active: #c4e9e9;
+  --window-shadow: 0 6px 24px rgb(25 79 97 / 16%);
+  --text: #143747;
+  --page: #d3eeed;
+  --sky: #effcf8;
+  --horizon: #acdbe2;
+  --frame-shadow: rgb(18 95 111 / 20%);
+  --button-shadow: rgb(28 69 98 / 16%);
+  --pause-hover: #dcf4f3;
+  --focus: #256c80;
+  --veil: rgb(148 211 221 / 88%);
+  --tile: #dff3f1;
+  --divider: #9dcbd1;
+  --stat: #24586a;
+  --button-hover: #174e61;
+  --button-pressed: #133f52;
+  --reward: #f4e8bf;
+  --border: #a7d2d7;
+  --backdrop: rgb(20 67 83 / 46%);
+  --control: #e8f7f6;
+  --tab: #bce7e6;
+  --accent: #368895;
+  --list-border: #b8dadd;
+  --garden-border: #b8dadd;
+  --garden-control: #dff4ef;
+  --garden-notice: #f4e8bf;
+  --track: #daefec;
+  --progress: #34848b;
+  --field: #9fdae0;
+  --garden-light: #abefdb67;
+  --garden-dusk: #26537c4d;
+  --garden-focus: #236879;
+  --garden-detail: #e3f4f1;
+  --garden-selected: #d3eee9;
+}
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; }
 body { overflow: hidden; }
@@ -214,6 +257,14 @@ body { overflow: hidden; }
 .game-menu-card h1, .game-window h2 { margin: 6px 0 0; font-weight: 700; line-height: 1.12; }
 .game-menu-card h1 { font-size: clamp(32px, 9vw, 46px); }
 .game-menu-card p, .game-window p { margin: 12px 0 0; color: var(--window-copy); font-size: 18px; line-height: 1.35; }
+.game-menu-card .game-menu-event {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--tile);
+  color: var(--window-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
 .game-menu-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

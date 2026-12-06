@@ -36,6 +36,7 @@ export class GardenVisitors {
   update(stage: GameStage, appearances: number, delta: number, canEnter = true): void {
     const active = this.active;
     if (!active) {
+      if (getTheme() === 'sea') return;
       // Проверяем готовность в игровом кадре, чтобы переход фазы мог её отложить.
       const summerTypes = SETTINGS.typesByStage[stage];
       const types = summerTypes.length && getTheme() === 'winter' ? SETTINGS.winterTypes : summerTypes;
