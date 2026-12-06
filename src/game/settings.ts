@@ -58,6 +58,7 @@ export const MOUSE_LOOKS = {
   starry: 'look.starry',
   split: 'look.split',
   meme67: 'look.meme67',
+  verity: 'look.verity',
 } as const;
 
 export const PERSONAL_TASKS = [

@@ -3,7 +3,7 @@ import { MOUSE_LOOKS, PERSONAL_TASKS } from './settings';
 export type MouseLook = keyof typeof MOUSE_LOOKS;
 export type PersonalTask = typeof PERSONAL_TASKS[number];
 export type TaskId = PersonalTask['id'];
-const STARTER_LOOKS: readonly MouseLook[] = ['standard', 'split', 'meme67'];
+const STARTER_LOOKS: readonly MouseLook[] = ['standard', 'split', 'meme67', 'verity'];
 type CountedAction = Exclude<PersonalTask['metric'], 'streak' | 'score'>;
 type TaskResult = { id: TaskId; amount: number };
 

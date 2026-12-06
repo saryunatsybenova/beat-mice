@@ -21,6 +21,7 @@ interface UIActions {
   start: () => void; pause: () => void; resume: () => void;
   restart: () => void; menu: () => void; refreshDecor: () => void; refreshTheme: () => void;
   soundEnabled: () => boolean; toggleSound: () => void;
+  musicEnabled: () => boolean; setMusicEnabled: (enabled: boolean) => void;
 }
 
 const STAGE_COLORS = { 1: '#7a705b', 2: '#9a5b29', 3: '#527d48', 4: '#79507f', 5: '#874a38' } as const;
@@ -618,6 +619,12 @@ export class GameUI {
     const menu = document.createElement('div');
     menu.className = 'game-menu';
     const { bestScore, totalPoints } = this.getProgress();
+    const audioOptions = [
+      { id: 'sound', enabled: this.actions.soundEnabled, set: (enabled: boolean) => {
+        if (this.actions.soundEnabled() !== enabled) this.actions.toggleSound();
+      } },
+      { id: 'music', enabled: this.actions.musicEnabled, set: this.actions.setMusicEnabled },
+    ] as const;
     menu.innerHTML = `
       <section class="game-menu-card" aria-labelledby="game-menu-title">
         <div class="game-menu-toolbar">
@@ -654,13 +661,13 @@ export class GameUI {
           <h2 id="game-settings-title">${t('settings')}</h2>
           <form method="dialog"><button type="submit" class="game-settings-close" autofocus>${t('close')}</button></form>
         </header>
-        <div class="game-settings-row" role="group" aria-labelledby="game-settings-sound">
-          <span id="game-settings-sound">${t('settings.sound')}</span>
+        ${audioOptions.map(({ id, enabled }) => `<div class="game-settings-row" role="group" aria-labelledby="game-settings-${id}">
+          <span id="game-settings-${id}">${t(`settings.${id}`)}</span>
           <div class="game-settings-options">
-            <button type="button" data-sound="on" aria-pressed="${this.actions.soundEnabled()}">${t('soundOn')}</button>
-            <button type="button" data-sound="off" aria-pressed="${!this.actions.soundEnabled()}">${t('soundOff')}</button>
+            <button type="button" data-${id}="on" aria-pressed="${enabled()}">${t('soundOn')}</button>
+            <button type="button" data-${id}="off" aria-pressed="${!enabled()}">${t('soundOff')}</button>
           </div>
-        </div>
+        </div>`).join('')}
         <div class="game-settings-row" role="group" aria-labelledby="game-settings-language">
           <span id="game-settings-language">${t('settings.language')}</span>
           <div class="game-settings-options">
@@ -700,13 +707,14 @@ export class GameUI {
         }
       });
     }
-    const soundButtons = settings.querySelectorAll<HTMLButtonElement>('[data-sound]');
-    for (const button of soundButtons) {
-      button.addEventListener('click', () => {
-        const enabled = button.dataset.sound === 'on';
-        if (this.actions.soundEnabled() !== enabled) this.actions.toggleSound();
-        for (const option of soundButtons) option.setAttribute('aria-pressed', String(option === button));
-      });
+    for (const { id, set } of audioOptions) {
+      const buttons = settings.querySelectorAll<HTMLButtonElement>(`[data-${id}]`);
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          set(button.dataset[id] === 'on');
+          for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
+        });
+      }
     }
     menu.querySelector('.game-menu-play')!.addEventListener('click', this.actions.start);
     const [legend, garden, collection] = menu.querySelectorAll('.game-menu-links button');

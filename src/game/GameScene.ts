@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import bubblePopUrl from '../../bubble.mp3?url';
 import { GameState, type TransitionStage } from './GameState';
+import { BackgroundMusic } from './BackgroundMusic';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenEvents, type GardenEvent } from './GardenEvents';
 import { GardenEventEffects } from './GardenEventEffects';
@@ -63,6 +64,7 @@ export class GameScene extends Phaser.Scene {
   private activeItem?: { hole: Hole; id: string; expiresAt: number };
   private holeBlock?: { holes: Hole[]; target: number; expiresAt?: number };
   private soundEnabled = true;
+  private music?: BackgroundMusic;
   private audioContext?: AudioContext;
   private signalOscillator?: OscillatorNode;
   private mouseSound?: AudioScheduledSourceNode;
@@ -87,6 +89,12 @@ export class GameScene extends Phaser.Scene {
 
   create(data: { restartFrom?: AnalyticsRun } = {}): void {
     this.state.reset();
+    if (!this.music) {
+      const music = this.music = new BackgroundMusic(this.game.canvas.parentElement!, this.soundEnabled, () => this.getAudioContext());
+      this.events.once(Phaser.Scenes.Events.DESTROY, () => music.destroy());
+    }
+    const music = this.music;
+    music.setGamePaused(false);
     this.applyScheduledTheme(currentUnderwaterStatus().active);
     this.time.paused = false;
     this.phaseTransitionTimer?.remove();
@@ -108,6 +116,8 @@ export class GameScene extends Phaser.Scene {
       refreshTheme: () => this.refreshMenuTheme(),
       soundEnabled: () => this.soundEnabled,
       toggleSound: () => this.toggleSound(),
+      musicEnabled: () => music.enabled,
+      setMusicEnabled: enabled => music.setEnabled(enabled),
     }, this.progress);
     this.layout();
     this.scale.on('resize', this.layout, this);
@@ -265,6 +275,7 @@ export class GameScene extends Phaser.Scene {
     const phase = this.state.phase;
     if (phase !== 'playing' && phase !== 'transition') return;
     this.state.pause();
+    this.music?.setGamePaused(true);
     this.run?.pause();
     this.time.paused = true;
     this.stopSignal();
@@ -278,6 +289,7 @@ export class GameScene extends Phaser.Scene {
     if (this.state.phase !== 'paused' || document.hidden) return;
     this.unlockAudio();
     this.state.resume();
+    this.music?.setGamePaused(false);
     this.run?.resume();
     this.ui.hideOverlay();
     this.time.paused = false;
@@ -708,7 +720,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private getAudioContext(): AudioContext | undefined {
-    if (!this.soundEnabled || typeof AudioContext === 'undefined') return;
+    if (typeof AudioContext === 'undefined') return;
     if (!this.audioContext) {
       const context = this.audioContext = new AudioContext();
       this.events.once(Phaser.Scenes.Events.DESTROY, () => {
@@ -729,6 +741,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private unlockAudio(): void {
+    if (!this.soundEnabled) return;
     try {
       const context = this.getAudioContext();
       if (context && context.state !== 'running' && context.state !== 'closed') {
@@ -740,7 +753,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private playSignal(frequencies: readonly number[], durationMs: number, isCurrent: () => boolean): void {
-    if (!BALANCE.phaseSignalSoundEnabled) return;
+    if (!this.soundEnabled || !BALANCE.phaseSignalSoundEnabled) return;
     try {
       const context = this.getAudioContext();
       if (!context) return;

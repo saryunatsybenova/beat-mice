@@ -96,15 +96,15 @@ test('migration keeps garden, ignores unknown IDs and restores an available sele
     taskProgress: 9, unlockedLooks: ['missing'], selectedLook: 'starry' });
   store = new ProgressStore();
   assert.deepEqual(store.snapshot.completedTasks, ['firstCatches']);
-  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'spotted', 'split', 'meme67']);
+  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'spotted', 'split', 'meme67', 'verity']);
   assert.equal(store.snapshot.selectedLook, 'standard');
   assert.equal(store.snapshot.taskProgress, 0);
 });
 
-test('version 3 keeps every legacy look ID and adds two selectable starter looks', () => {
+test('version 3 keeps every legacy look ID and restores selectable starter looks', () => {
   const legacyLooks = {
     spotted: 'Панда', freckles: 'Печенька', rosy: 'Градиент',
-    striped: 'Зебра', fluffy: 'Облачко', starry: 'Звездочёт',
+    striped: 'Зебра', fluffy: 'Облачко', starry: 'Звездочёт', split: 'Половинка', meme67: '67',
   };
   for (const [id, label] of Object.entries(legacyLooks)) {
     mockStorage({ unlockedLooks: [id], selectedLook: id, activeTask: 'firstCatches', taskProgress: 7 });
@@ -117,8 +117,9 @@ test('version 3 keeps every legacy look ID and adds two selectable starter looks
   }
   mockStorage();
   const store = new ProgressStore();
-  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'split', 'meme67']);
-  for (const id of ['split', 'meme67']) {
+  assert.deepEqual(store.snapshot.unlockedLooks, ['standard', 'split', 'meme67', 'verity']);
+  assert.equal(t(MOUSE_LOOKS.verity), 'Верити');
+  for (const id of ['split', 'meme67', 'verity']) {
     store.selectLook(id);
     assert.equal(new ProgressStore().snapshot.selectedLook, id);
   }

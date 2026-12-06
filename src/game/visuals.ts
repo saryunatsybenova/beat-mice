@@ -10,7 +10,7 @@ export interface MouseAppearance {
   helmet?: Phaser.GameObjects.Container;
 }
 
-type PatternLook = Exclude<MouseLook, 'standard' | 'meme67'>;
+type PatternLook = Exclude<MouseLook, 'standard' | 'meme67' | 'verity'>;
 
 const LOOK_COLORS = {
   spotted: { fur: 0xf3e9d8, ear: 0x40363b, innerEar: 0x8e7680, outline: 0x62545b, muzzle: 0xfff8ec },
@@ -24,6 +24,15 @@ const LOOK_COLORS = {
 const SPLIT_FUR = 0x968aa8;
 const GRADIENT_TOP = 0x58369d;
 const COSMETIC_STAR = 0xffedb5;
+
+const VERITY_SMILE = new Phaser.Curves.Path(-30, -4)
+  .quadraticBezierTo(30, -4, 0, 7)
+  .quadraticBezierTo(-30, -4, 0, 43)
+  .getPoints(12);
+const VERITY_TEETH = new Phaser.Curves.Path(-24, -1)
+  .quadraticBezierTo(24, -1, 0, 8)
+  .quadraticBezierTo(-24, -1, 0, 31)
+  .getPoints(12);
 
 export function makeTarget(scene: Phaser.Scene, x: number, y: number,
   type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
@@ -71,6 +80,10 @@ function makeFish(scene: Phaser.Scene, x: number, y: number, type: MouseType): M
 
 export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   type: MouseType = 'normal', look: MouseLook = 'standard'): MouseAppearance {
+  if (look === 'verity') {
+    if (type !== 'decoy' && type !== 'friendly') return makeVerity(scene, x, y, type);
+    look = 'standard';
+  }
   const mouse = scene.add.container(x, y);
   const isDecoy = type === 'decoy';
   const isGolden = type === 'golden';
@@ -141,6 +154,33 @@ export function makeMouse(scene: Phaser.Scene, x: number, y: number,
   if (type === 'golden') addStar(mouse, scene);
   const helmet = type === 'helmet' ? addHelmet(mouse, scene) : undefined;
   return { object: mouse, helmet };
+}
+
+function makeVerity(scene: Phaser.Scene, x: number, y: number, type: 'normal' | 'golden' | 'helmet'): MouseAppearance {
+  const mouse = scene.add.container(x, y).setName('verity');
+  const ink = 0x201c17;
+  const [face, shade, outerEar, innerEar, earLight, rim] = type === 'golden'
+    ? [0xe9bd4c, 0xd4a03e, 0xe9bd4c, 0xdbae46, 0xffe18a, 0xa57936]
+    : [0xffeb3b, 0xdac13c, 0xf6d84e, 0xe4bf40, 0xffe983, 0xa59532];
+  const art = scene.add.graphics()
+    .fillStyle(COLORS.holeInner, 0.18).fillEllipse(0, 18, 90, 27);
+  for (const ear of [-29, 29]) {
+    art.fillStyle(outerEar).fillCircle(ear, -32, 19)
+      .lineStyle(2, rim).strokeCircle(ear, -32, 19)
+      .fillStyle(innerEar).fillCircle(ear, -33, 12)
+      .fillStyle(earLight).fillCircle(ear - 1, -35, 9);
+  }
+  art.fillStyle(shade).fillEllipse(0, -6, 80, 78)
+    .fillStyle(face).fillEllipse(0, -8, 77, 73)
+    .lineStyle(2, rim).strokeEllipse(0, -6, 80, 78)
+    .fillStyle(ink).fillEllipse(-14, -18, 9, 14).fillEllipse(14, -18, 9, 14)
+    .fillPoints(VERITY_SMILE, true)
+    .fillStyle(0xfffdf4).fillPoints(VERITY_TEETH, true)
+    .lineStyle(1.7, ink).lineBetween(-12, 2, -11, 12)
+    .lineBetween(0, 3, 0, 16).lineBetween(12, 2, 11, 12);
+  mouse.add(art);
+  if (type === 'golden') addStar(mouse, scene);
+  return { object: mouse, helmet: type === 'helmet' ? addHelmet(mouse, scene) : undefined };
 }
 
 function makeDecoyExpression(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
