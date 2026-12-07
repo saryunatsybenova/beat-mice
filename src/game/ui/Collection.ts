@@ -1,18 +1,20 @@
 import type Phaser from 'phaser';
 import { isCumulative, type MouseLook, type PersonalTask } from '../personalTasks';
 import type { ProgressStore } from '../ProgressStore';
-import { MOUSE_LOOKS, PERSONAL_TASKS } from '../settings';
+import { MOUSE_CATCHER_TROPHY, MOUSE_LOOKS, PERSONAL_TASKS } from '../settings';
 import { applyLookAtlas, lookIcon, looks } from './lookPreview';
 import { t, themeText } from '../localization';
 
 function requirement(task: PersonalTask): string {
-  return themeText(`taskGoal.${task.metric}`, { goal: task.goal });
+  return themeText(`taskGoal.${task.id === 'streak67' ? task.id : task.metric}`, { goal: task.goal });
 }
 
 export class Collection {
   private readonly dialog = document.createElement('dialog');
   private readonly cards = new Map<MouseLook, { status: HTMLElement; button: HTMLButtonElement }>();
   private readonly list: HTMLElement;
+  private readonly looksPanel: HTMLElement;
+  private readonly awardsPanel: HTMLElement;
   private readonly taskPanel: HTMLElement;
   private readonly scroll: HTMLElement;
 
@@ -24,13 +26,24 @@ export class Collection {
       <form method="dialog"><button class="legend-close" autofocus></button></form></header>
       <nav class="legend-tabs" aria-label="${t('collectionNav')}">
         <button type="button" aria-controls="collection-looks">${t('looks')}</button>
-        <button type="button" aria-controls="collection-task">${t('task')}</button>
+        <button type="button" aria-controls="collection-task">${t('tasks')}</button>
       </nav>
       <div class="legend-scroll" tabindex="0" role="region" aria-label="${t('collectionContent')}">
-        <ul class="legend-list" id="collection-looks"></ul>
+        <div id="collection-looks">
+          <section class="collection-awards" aria-labelledby="collection-awards-title">
+            <h3 id="collection-awards-title">${t('collectionAwards')}</h3>
+            <ul class="legend-list"><li>
+              <span class="collection-trophy" aria-hidden="true">🏆</span>
+              <div><strong>${t('mouseCatcherTrophy')}</strong><p></p></div>
+            </li></ul>
+          </section>
+          <ul class="legend-list collection-looks-list"></ul>
+        </div>
         <section id="collection-task" hidden></section>
       </div>`;
-    this.list = this.dialog.querySelector('#collection-looks')!;
+    this.looksPanel = this.dialog.querySelector('#collection-looks')!;
+    this.awardsPanel = this.dialog.querySelector('.collection-awards')!;
+    this.list = this.dialog.querySelector('.collection-looks-list')!;
     this.taskPanel = this.dialog.querySelector('#collection-task')!;
     this.scroll = this.dialog.querySelector('.legend-scroll')!;
     const tabs = [...this.dialog.querySelectorAll<HTMLButtonElement>('nav button')];
@@ -53,11 +66,15 @@ export class Collection {
 
   refresh(): void {
     this.renderCards();
-    this.renderTask();
+    this.renderTasks();
+    const { hasMouseCatcherTrophy } = this.store.snapshot;
+    this.awardsPanel.classList.toggle('trophy-locked', !hasMouseCatcherTrophy);
+    this.awardsPanel.querySelector('p')!.textContent = hasMouseCatcherTrophy
+      ? t('lookUnlocked') : `${t('lookLocked')}. ${t('mouseCatcherTrophyGoal', MOUSE_CATCHER_TROPHY)}`;
   }
 
   private selectTab(task: boolean): void {
-    this.list.hidden = task;
+    this.looksPanel.hidden = task;
     this.taskPanel.hidden = !task;
     this.dialog.querySelectorAll('nav button').forEach((tab, index) =>
       tab.setAttribute('aria-pressed', String(Boolean(index) === task)));
@@ -97,25 +114,36 @@ export class Collection {
     }
   }
 
-  private renderTask(): void {
-    const { activeTask, taskProgress } = this.store.snapshot;
-    const task = PERSONAL_TASKS.find(({ id }) => id === activeTask);
-    const heading = document.createElement('h3');
-    heading.textContent = task ? t(`taskTitle.${task.id}`) : t('allTasksDone');
-    this.taskPanel.replaceChildren(heading);
-    if (!task) return;
-    const detail = document.createElement('p');
-    detail.textContent = `${requirement(task)} ${t(isCumulative(task) ? 'taskCumulative' : 'taskSingle')}`;
-    const progress = document.createElement('p');
-    progress.textContent = t('recorded', { amount: taskProgress, goal: task.goal });
-    const meter = document.createElement('progress');
-    meter.max = task.goal;
-    meter.value = taskProgress;
-    meter.setAttribute('aria-label', t('recordedLabel'));
-    const reward = document.createElement('div');
-    reward.className = 'collection-reward';
-    reward.append(lookIcon(task.reward), t('lookReward', { look: t(MOUSE_LOOKS[task.reward]) }));
-    this.taskPanel.append(detail, progress, meter, reward);
+  private renderTasks(): void {
+    const { activeTask, taskProgress, completedTasks } = this.store.snapshot;
+    const list = document.createElement('ul');
+    list.className = 'legend-list';
+    for (const task of PERSONAL_TASKS) {
+      const row = document.createElement('li');
+      const copy = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = t(`taskTitle.${task.id}`);
+      const detail = document.createElement('p');
+      detail.textContent = `${requirement(task)} ${t(isCumulative(task) ? 'taskCumulative' : 'taskSingle')}`;
+      const reward = document.createElement('p');
+      reward.textContent = t('lookReward', { look: t(MOUSE_LOOKS[task.reward]) });
+      const status = document.createElement('p');
+      const active = task.id === activeTask;
+      status.textContent = t(active ? 'taskActive' : completedTasks.includes(task.id) ? 'taskComplete' : 'taskPending');
+      copy.append(title, detail, reward, status);
+      if (active) {
+        const progress = document.createElement('p');
+        progress.textContent = t('recorded', { amount: taskProgress, goal: task.goal });
+        const meter = document.createElement('progress');
+        meter.max = task.goal;
+        meter.value = taskProgress;
+        meter.setAttribute('aria-label', t('recordedLabel'));
+        copy.append(progress, meter);
+      }
+      row.append(lookIcon(task.reward), copy);
+      list.append(row);
+    }
+    this.taskPanel.replaceChildren(list);
   }
 
 }

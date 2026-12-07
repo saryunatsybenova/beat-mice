@@ -11,7 +11,7 @@ export function finishRound(state: GameState, progress: ProgressStore, party: Pa
 
   const { score, gameStage, bestStreak } = state;
   const stats = state.roundStats;
-  const { gardenRewards, completedTask } = progress.addCompletedGame(score, party, bestStreak);
+  const { gardenRewards, completedTask, newMouseCatcherTrophy } = progress.addCompletedGame(score, party, bestStreak, gameStage);
   const saved = progress.snapshot;
   const task = PERSONAL_TASKS.find(({ id }) => id === saved.activeTask);
   const presses = stats.successfulPresses + stats.mistakenPresses;
@@ -22,7 +22,7 @@ export function finishRound(state: GameState, progress: ProgressStore, party: Pa
     newRecord: recordAtStart !== undefined && score > recordAtStart,
     totalPoints: saved.totalPoints,
     canSave: progress.canSave,
-    gardenRewards, completedTask,
+    gardenRewards, completedTask, newMouseCatcherTrophy,
     garden: gardenProgress(saved.totalPoints, saved.unlockedRewards),
     task: task && {
       title: t(`taskTitle.${task.id}`), goal: task.goal,

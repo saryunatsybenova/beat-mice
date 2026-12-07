@@ -1,9 +1,10 @@
-import { GARDEN_REWARDS, PERSONAL_TASKS } from './settings';
+import { GARDEN_REWARDS, MOUSE_CATCHER_TROPHY, PERSONAL_TASKS } from './settings';
+import type { GameStage } from './GameState';
 import { isCumulative, PartyTask, readCollection, type CollectionProgress, type MouseLook, type PersonalTask } from './personalTasks';
 import type { GardenRewardId } from './gardenProgress';
 
 const STORAGE_KEY = 'whack-a-mouse.progress';
-const FORMAT_VERSION = 3;
+const FORMAT_VERSION = 4;
 
 export interface PlayerProgress extends CollectionProgress {
   bestScore: number;
@@ -11,6 +12,7 @@ export interface PlayerProgress extends CollectionProgress {
   hasBestScore: boolean;
   unlockedRewards: readonly GardenRewardId[];
   hiddenRewards: readonly GardenRewardId[];
+  hasMouseCatcherTrophy: boolean;
 }
 
 interface StoredProgress extends PlayerProgress {
@@ -30,7 +32,7 @@ function readRewards(value: unknown): GardenRewardId[] {
 /** Persistent player progress with an in-memory fallback when browser storage is unavailable. */
 export class ProgressStore {
   private progress: PlayerProgress = {
-    bestScore: 0, totalPoints: 0, hasBestScore: false, unlockedRewards: [], hiddenRewards: [],
+    bestScore: 0, totalPoints: 0, hasBestScore: false, unlockedRewards: [], hiddenRewards: [], hasMouseCatcherTrophy: false,
     ...readCollection(),
   };
   private pendingGardenNotice: GardenRewardId[] = [];
@@ -60,7 +62,7 @@ export class ProgressStore {
       return;
     }
     const stored = data as Record<string, unknown>;
-    if (stored.version !== 1 && stored.version !== 2 && stored.version !== FORMAT_VERSION) {
+    if (stored.version !== 1 && stored.version !== 2 && stored.version !== 3 && stored.version !== FORMAT_VERSION) {
       // Не перезаписываем сохранение более новой версии.
       this.storageAvailable = false;
       return;
@@ -73,7 +75,8 @@ export class ProgressStore {
       hasBestScore: typeof stored.hasBestScore === 'boolean' ? stored.hasBestScore : bestScore > 0,
       unlockedRewards,
       hiddenRewards: readRewards(stored.hiddenRewards).filter(id => unlockedRewards.includes(id)),
-      ...readCollection(stored.version === FORMAT_VERSION ? stored : undefined),
+      hasMouseCatcherTrophy: stored.hasMouseCatcherTrophy === true,
+      ...readCollection(stored),
     };
     const repaired = this.unlockEarnedRewards();
     this.pendingGardenNotice = [
@@ -103,11 +106,14 @@ export class ProgressStore {
     return new PartyTask(task, this.progress.taskProgress);
   }
 
-  addCompletedGame(score: number, party?: PartyTask, bestStreak = 0): {
-    gardenRewards: GardenRewardId[]; completedTask?: PersonalTask;
+  addCompletedGame(score: number, party?: PartyTask, bestStreak = 0, stage: GameStage = 1): {
+    gardenRewards: GardenRewardId[]; completedTask?: PersonalTask; newMouseCatcherTrophy: boolean;
   } {
     this.progress.totalPoints += score;
     const gardenRewards = this.unlockEarnedRewards();
+    const newMouseCatcherTrophy = !this.progress.hasMouseCatcherTrophy &&
+      stage === MOUSE_CATCHER_TROPHY.stage && score > MOUSE_CATCHER_TROPHY.score;
+    if (newMouseCatcherTrophy) this.progress.hasMouseCatcherTrophy = true;
     const result = party?.finish(score, bestStreak);
     const task = PERSONAL_TASKS.find(({ id }) => id === result?.id && id === this.progress.activeTask);
     let completedTask: PersonalTask | undefined;
@@ -125,7 +131,7 @@ export class ProgressStore {
       }
     }
     this.save();
-    return { gardenRewards, completedTask };
+    return { gardenRewards, completedTask, newMouseCatcherTrophy };
   }
 
   selectLook(look: MouseLook): void {

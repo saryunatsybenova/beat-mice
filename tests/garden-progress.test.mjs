@@ -36,7 +36,7 @@ test('rewards unlock on or above every threshold using completed games only', ()
 test('migration opens all earned rewards without adding points and persists one garden notice', () => {
   const saved = useStorage({ version: 1, bestScore: 208, totalPoints: 350, hasBestScore: true });
   let store = new ProgressStore();
-  assert.equal(saved().version, 3);
+  assert.equal(saved().version, 4);
   assert.equal(store.snapshot.bestScore, 208);
   assert.equal(store.snapshot.totalPoints, 350);
   assert.deepEqual(store.snapshot.unlockedRewards, ['flowerbed', 'bench']);

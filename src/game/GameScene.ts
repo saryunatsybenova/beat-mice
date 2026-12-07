@@ -308,7 +308,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get spawnIntervalMs(): number {
-    return this.state.spawnIntervalMs * (this.activeGardenEvent === 'invasion' ? GARDEN_EVENTS.invasionSpawnMultiplier : 1);
+    const interval = this.state.spawnIntervalMs *
+      (this.activeGardenEvent === 'invasion' ? GARDEN_EVENTS.invasionSpawnMultiplier : 1);
+    return this.predictionsRemaining > 0 && this.state.gameStage >= 4 ? Math.max(interval, BALANCE.glassesWarningMs) : interval;
   }
 
   private get goldenLimit(): number {
@@ -392,6 +394,7 @@ export class GameScene extends Phaser.Scene {
     this.resolveMouse(hole, 'caught', { phase });
     const type = hole.mouseType;
     if (type === 'normal' || type === 'golden' || type === 'helmet') this.partyTask?.count(type);
+    this.partyTask?.recordScore(this.state.score);
     this.updateTaskProgress();
     this.progress.recordScore(this.state.score);
     const newRecord = this.hadRecordAtGameStart && !this.showedRecordNotification &&
@@ -472,6 +475,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (predicted && this.predictionsRemaining > 0) {
       this.predictionsRemaining--;
+      if (this.predictionsRemaining === 0) this.field.setSpawnInterval(this.spawnIntervalMs);
       this.ui.updatePredictions(this.predictionsRemaining);
     }
     if (convertedByClover && this.cloverRemaining > 0) {
@@ -577,10 +581,9 @@ export class GameScene extends Phaser.Scene {
 
   private collectUsefulItem(hole: Hole): void {
     const type = hole.itemType;
-    if (!type) return;
+    if (!type || !this.resolveUsefulItem(hole, 'collected')) return;
     this.partyTask?.count('items');
     this.updateTaskProgress();
-    this.resolveUsefulItem(hole, 'collected');
     this.nextItemAt = undefined;
     if (type === 'cheese' || type === 'bigCheese') {
       // Нора сыра участвует в случайном выборе вместе с другими свободными норами.
@@ -595,6 +598,7 @@ export class GameScene extends Phaser.Scene {
       this.ui.showShieldPickup(this.state.activateShield());
     } else if (type === 'glasses') {
       this.predictionsRemaining = BALANCE.glassesPredictions;
+      this.field.setSpawnInterval(this.spawnIntervalMs);
       this.ui.updatePredictions(this.predictionsRemaining);
       this.ui.showGlassesPickup();
     } else if (type === 'clover') {
@@ -614,13 +618,14 @@ export class GameScene extends Phaser.Scene {
     this.scheduleNextItem();
   }
 
-  private resolveUsefulItem(hole: Hole, result: 'collected' | 'missed'): void {
+  private resolveUsefulItem(hole: Hole, result: 'collected' | 'missed'): boolean {
     const item = this.activeItem;
-    if (item?.hole !== hole || !hole.itemType) return;
+    if (item?.hole !== hole || !hole.itemType) return false;
     this.activeItem = undefined;
     this.run?.track('item_resolved', {
       item_id: item.id, item_type: hole.itemType, phase: this.state.gameStage, result,
     });
+    return true;
   }
 
   private updateTaskProgress(): void {
@@ -842,6 +847,9 @@ export class GameScene extends Phaser.Scene {
     const livesBefore = this.state.lives;
     const outcome = this.state.applyMistake(losesLife, kind !== 'miss');
     if (!outcome) return;
+    if (kind === 'decoy') this.partyTask?.invalidateScore('scoreWithoutDecoys');
+    if (this.state.lives < livesBefore) this.partyTask?.invalidateScore('scoreWithoutLifeLoss');
+    this.updateTaskProgress();
 
     if (losesLife) {
       const damage = { shield_absorbed: outcome.protected, lives_lost: livesBefore - this.state.lives };

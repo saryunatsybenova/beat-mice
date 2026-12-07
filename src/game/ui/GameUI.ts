@@ -828,6 +828,9 @@ export class GameUI {
         <h3>${t('newReward')}</h3>
         <ul>${earned.map(({ id }) => `<li><img src="${gardenImage(this.scene, id)}" alt="">${t(`reward.${id}`)}</li>`).join('')}</ul>
       </section>` : ''}
+      ${result.newMouseCatcherTrophy ? `<section class="game-result-trophy">
+        <span aria-hidden="true">🏆</span><h3>${t('mouseCatcherTrophyWon')}</h3>
+      </section>` : ''}
       ${task ? `<section class="game-result-task">
         <div><h3>${t('taskComplete')}</h3><span>${t(`taskTitle.${task.id}`)}</span></div>
         <strong>${t(MOUSE_LOOKS[task.reward])}</strong>

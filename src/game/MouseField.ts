@@ -155,8 +155,7 @@ export class MouseField {
     });
     this.spawnTimer = timer;
     if (!warn || promisedDelay !== undefined) return;
-    const lead = intervalMs > BALANCE.glassesWarningMs ? BALANCE.glassesWarningMs : intervalMs / 2;
-    this.warningTimer = this.scene.time.delayedCall(intervalMs - lead, () => {
+    this.warningTimer = this.scene.time.delayedCall(Math.max(0, intervalMs - BALANCE.glassesWarningMs), () => {
       if (this.spawnTimer === timer) warn();
     });
   }

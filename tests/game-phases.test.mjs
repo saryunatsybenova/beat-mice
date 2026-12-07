@@ -13,6 +13,7 @@ test('each phase starts once at its score threshold and uses its configured timi
   for (const [stage, threshold, interval, visible] of [
     [2, 10, 1100, 1000], [3, 50, 1100, 1000], [4, 120, 1100, 1000], [5, 200, 880, 1000],
     [6, 300, 748, 1000], [7, 450, 635.8, 900],
+    [8, 650, 540.43, 855], [9, 800, 459.3655, 812.25], [10, 1000, 390.460675, 771.6375],
   ]) {
     state.score = threshold - 2;
     state.streak = 0;
@@ -22,14 +23,14 @@ test('each phase starts once at its score threshold and uses its configured timi
     assert.equal(state.hit().enteredPhase, stage);
     assert.equal(state.score, threshold);
     assert.equal(state.phase, 'transition');
-    assert.equal(state.spawnIntervalMs, interval);
-    assert.equal(state.mouseVisibleMs, visible);
+    assert.ok(Math.abs(state.spawnIntervalMs - interval) < 1e-9);
+    assert.ok(Math.abs(state.mouseVisibleMs - visible) < 1e-9);
     assert.equal(state.finishPhaseTransition(), true);
     assert.equal(state.gameStage, stage);
     assert.equal(state.phase, 'playing');
   }
   assert.equal(state.hit().enteredPhase, undefined);
-  assert.equal(state.spawnIntervalMs, 635.8);
+  assert.equal(state.spawnIntervalMs, BALANCE.phases[10].spawnIntervalMs);
   state.reset();
   assert.equal(state.gameStage, 1);
   assert.equal(state.spawnIntervalMs, 1_400);
@@ -81,4 +82,17 @@ test('299 to 450 applies phase 7 immediately and never reapplies its multipliers
     assert.equal(state.hit().enteredPhase, undefined);
     assert.equal(state.spawnIntervalMs, 635.8);
   }
+});
+
+test('one award can jump across all three new thresholds', () => {
+  const state = new GameState();
+  state.start();
+  assert.equal(state.hit(649).enteredPhase, 7);
+  state.finishPhaseTransition();
+  assert.equal(state.hit(351).enteredPhase, 10);
+  assert.equal(state.score, 1000);
+  assert.equal(state.finishPhaseTransition(), true);
+  const timing = state.spawnIntervalMs;
+  assert.equal(state.hit().enteredPhase, undefined);
+  assert.equal(state.spawnIntervalMs, timing);
 });

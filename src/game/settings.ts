@@ -3,6 +3,22 @@ const PHASE_2_TIMING = { spawnIntervalMs: 1_100, mouseVisibleMs: 1_000 };
 const PHASE_5_TIMING = { ...PHASE_2_TIMING, spawnIntervalMs: PHASE_2_TIMING.spawnIntervalMs * 0.8 };
 const LATE_PHASE_SPAWN_MULTIPLIER = 0.85;
 const PHASE_6_TIMING = { ...PHASE_5_TIMING, spawnIntervalMs: PHASE_5_TIMING.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER };
+const PHASE_7_TIMING = {
+  spawnIntervalMs: PHASE_6_TIMING.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER,
+  mouseVisibleMs: PHASE_5_TIMING.mouseVisibleMs * 0.9,
+};
+const LATE_PHASE_VISIBILITY_MULTIPLIER = 0.95;
+
+function nextPhaseTiming(previous: typeof PHASE_7_TIMING): typeof PHASE_7_TIMING {
+  return {
+    spawnIntervalMs: previous.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER,
+    mouseVisibleMs: previous.mouseVisibleMs * LATE_PHASE_VISIBILITY_MULTIPLIER,
+  };
+}
+
+const PHASE_8_TIMING = nextPhaseTiming(PHASE_7_TIMING);
+const PHASE_9_TIMING = nextPhaseTiming(PHASE_8_TIMING);
+export const MOUSE_CATCHER_TROPHY = { stage: 10, score: 1_000 } as const;
 
 export const BALANCE = {
   hitPoints: 1,
@@ -52,11 +68,10 @@ export const BALANCE = {
     4: { scoreThreshold: 120, ...PHASE_2_TIMING },
     5: { scoreThreshold: 200, ...PHASE_5_TIMING },
     6: { scoreThreshold: 300, ...PHASE_6_TIMING },
-    7: {
-      scoreThreshold: 450,
-      spawnIntervalMs: PHASE_6_TIMING.spawnIntervalMs * LATE_PHASE_SPAWN_MULTIPLIER,
-      mouseVisibleMs: PHASE_5_TIMING.mouseVisibleMs * 0.9,
-    },
+    7: { scoreThreshold: 450, ...PHASE_7_TIMING },
+    8: { scoreThreshold: 650, ...PHASE_8_TIMING },
+    9: { scoreThreshold: 800, ...PHASE_9_TIMING },
+    10: { scoreThreshold: MOUSE_CATCHER_TROPHY.score, ...nextPhaseTiming(PHASE_9_TIMING) },
   },
 } as const;
 
@@ -80,6 +95,9 @@ export const PERSONAL_TASKS = [
   { id: 'hardNut', metric: 'helmet', goal: 15, reward: 'striped' },
   { id: 'gardenHelp', metric: 'items', goal: 12, reward: 'fluffy' },
   { id: 'gardenMaster', metric: 'score', goal: 200, reward: 'starry' },
+  { id: 'streak67', metric: 'streak', goal: 67, reward: 'meme67' },
+  { id: 'verityChallenge', metric: 'scoreWithoutDecoys', goal: 800, reward: 'verity' },
+  { id: 'splitChallenge', metric: 'scoreWithoutLifeLoss', goal: 600, reward: 'split' },
 ] as const;
 
 export const GARDEN_REWARDS = [

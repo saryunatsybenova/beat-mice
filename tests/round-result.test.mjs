@@ -86,3 +86,22 @@ test('a first record follows the existing rule and unfinished score does not cre
   assert.equal(result.newRecord, false);
   assert.equal(result.task.amount, 1);
 });
+
+test('phase 10 trophy requires a completed score above 1000 and is awarded once', () => {
+  const { progress } = setup({ bestScore: 1200 });
+  assert.equal(progress.snapshot.hasMouseCatcherTrophy, false);
+  function play(store, score) {
+    const state = new GameState();
+    state.start();
+    state.hit(score);
+    state.finishPhaseTransition();
+    assert.equal(finishRound(state, store, undefined, undefined), undefined);
+    for (let i = 0; i < 5; i++) state.applyMistake(true, false);
+    return finishRound(state, store, undefined, undefined);
+  }
+  assert.equal(play(progress, 1000).newMouseCatcherTrophy, false);
+  assert.equal(play(progress, 1001).newMouseCatcherTrophy, true);
+  const reloaded = new ProgressStore();
+  assert.equal(reloaded.snapshot.hasMouseCatcherTrophy, true);
+  assert.equal(play(reloaded, 1001).newMouseCatcherTrophy, false);
+});

@@ -443,7 +443,7 @@ body { overflow: hidden; }
 .game-window .game-result-record { color: var(--window-accent); font-weight: 700; }
 .game-window .game-result-series, .game-window .game-result-summary { margin-top: 8px; }
 .game-window .game-result-summary { font-size: 16px; }
-.game-result-rewards, .game-result-task {
+.game-result-rewards, .game-result-task, .game-result-trophy {
   margin-top: 12px;
   padding: 9px;
   border-radius: 14px;
@@ -453,7 +453,7 @@ body { overflow: hidden; }
 .game-result-rewards ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .game-result-rewards li { width: min(115px, 100%); font-size: 14px; }
 .game-result-rewards img { display: block; width: 54px; margin: 0 auto; }
-.game-result-task { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: var(--reward); }
+.game-result-task, .game-result-trophy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: var(--reward); }
 .game-result-task strong { color: var(--window-accent); }
 @media (min-width: 500px) and (max-height: 480px) {
   .game-menu-art .legend-icon { width: 84px; height: 84px; }
@@ -524,13 +524,15 @@ body { overflow: hidden; }
 }
 .legend-list p { margin: 3px 0 0; color: var(--window-copy); font-size: 0.875rem; line-height: 1.35; }
 .collection [hidden] { display: none; }
-.collection .legend-list li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.collection .collection-looks-list li { grid-template-columns: 56px minmax(0, 1fr) auto; }
 .collection .legend-list li button { padding: 4px 8px; font-size: 0.83rem; }
 .collection .legend-scroll { padding-bottom: 16px; }
 .collection h3 { margin: 8px 0; }
 .collection p { margin-block: 7px; }
 .collection progress { width: 100%; height: 12px; accent-color: var(--accent); }
-.collection-reward { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.collection-awards .legend-list li { grid-template-columns: 56px minmax(0, 1fr); }
+.collection-trophy { text-align: center; font-size: 32px; }
+.trophy-locked .collection-trophy { filter: grayscale(1); opacity: 0.6; }
 .garden-dialog {
   width: min(940px, calc(100% - 24px));
   max-height: min(760px, calc(100dvh - 24px));
