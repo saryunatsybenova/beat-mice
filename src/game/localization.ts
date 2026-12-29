@@ -311,10 +311,11 @@ function applyLanguage(next: Language): void {
   }
 }
 
-export function readLanguage(): void {
+export function readLanguage(platformLanguage?: string): void {
   let saved: string | null = null;
   try { saved = globalThis.localStorage.getItem(LANGUAGE_KEY); } catch { /* use the default */ }
-  applyLanguage(saved === 'zh-CN' ? saved : 'ru');
+  const fallback = /^zh(?:-(?:CN|Hans))?$/i.test(platformLanguage ?? '') ? 'zh-CN' : 'ru';
+  applyLanguage(saved === 'ru' || saved === 'zh-CN' ? saved : fallback);
 }
 
 export function selectLanguage(next: Language): void {

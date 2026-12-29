@@ -98,6 +98,7 @@ export class AnalyticsRun {
   }
 
   track<Event extends keyof EventParams>(event: Event, params: EventParams[Event]): void {
+    if (import.meta.env.MODE === 'yandex') return;
     const sequence = ++this.sequence;
     const payload = {
       ...params,

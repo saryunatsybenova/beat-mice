@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
+    "build:yandex": "tsc --noEmit && node scripts/build-yandex.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@vkontakte/vk-bridge": "3.1.0",
     "phaser": "4.2.1"
   },
   "devDependencies": {
