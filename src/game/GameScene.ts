@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import bubblePopUrl from '../../bubble.mp3?url';
 import { GameState, type GameStage, type TransitionStage } from './GameState';
 import { BackgroundMusic } from './BackgroundMusic';
+import { gameplay, menuReady } from './yandex';
+import { onVkVisibility } from './vk';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenEvents, type GardenEvent } from './GardenEvents';
 import { GardenEventEffects } from './GardenEventEffects';
@@ -65,6 +67,9 @@ export class GameScene extends Phaser.Scene {
   private holeBlock?: { holes: Hole[]; target: number; expiresAt?: number };
   private soundEnabled = true;
   private music?: BackgroundMusic;
+  private platformPaused = false;
+  private blurred = false;
+  private resumeAfterPlatform = false;
   private audioContext?: AudioContext;
   private signalOscillator?: OscillatorNode;
   private mouseSound?: AudioScheduledSourceNode;
@@ -94,7 +99,7 @@ export class GameScene extends Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.DESTROY, () => music.destroy());
     }
     const music = this.music;
-    music.setGamePaused(false);
+    music.setGamePaused(this.platformPaused || this.blurred);
     this.applyScheduledTheme(currentUnderwaterStatus().active);
     this.time.paused = false;
     this.phaseTransitionTimer?.remove();
@@ -124,13 +129,22 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', this.handlePointerDown, this);
     this.input.keyboard?.on('keydown', this.handlePauseKey, this);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame, this);
-    this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame, this);
+    this.game.events.on(Phaser.Core.Events.BLUR, this.handleBlur, this);
+    this.game.events.on(Phaser.Core.Events.FOCUS, this.handleFocus, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     if (data.restartFrom) this.startGame(data.restartFrom);
     else {
       document.addEventListener('visibilitychange', this.onMenuVisibility);
       this.ui.showMenu();
       this.refreshMenuTheme();
+      menuReady(paused => this.handlePlatformPause(paused));
+      if (import.meta.env.MODE !== 'yandex') {
+        onVkVisibility(hidden => {
+          this.platformPaused = hidden;
+          if (hidden) this.pauseAndMute();
+          else this.music?.setGamePaused(this.blurred || this.state.phase === 'paused');
+        });
+      }
     }
   }
 
@@ -237,7 +251,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private startGame(restartFrom?: AnalyticsRun): void {
-    if (this.state.phase !== 'menu') return;
+    if (this.state.phase !== 'menu' || this.platformPaused) return;
     this.stopUnderwaterMenuUpdates();
     if (this.applyScheduledTheme(currentUnderwaterStatus().active)) this.layout();
     this.unlockAudio();
@@ -260,21 +274,60 @@ export class GameScene extends Phaser.Scene {
     this.updateTaskProgress();
     this.scheduleSpawns();
     if (document.hidden) this.pauseGame();
-    else this.spawnMouse();
+    else {
+      this.spawnMouse();
+      gameplay(true);
+    }
   }
 
   private restartAfterDefeat(): void {
-    if (this.state.phase !== 'gameover' || !this.run) return;
+    if (this.state.phase !== 'gameover' || !this.run || this.platformPaused) return;
     this.unlockAudio();
     const restartFrom = this.run;
     this.run = undefined;
     this.scene.restart({ restartFrom });
   }
 
+  private handleBlur(): void {
+    this.blurred = true;
+    this.pauseAndMute();
+  }
+
+  private handleFocus(): void {
+    this.blurred = false;
+    this.music?.setGamePaused(this.platformPaused || this.state.phase === 'paused');
+  }
+
+  private pauseAndMute(): void {
+    if (this.state.phase === 'playing' || this.state.phase === 'transition') {
+      this.pauseGame();
+      return;
+    }
+    this.stopSignal();
+    this.stopMouseSound();
+    this.music?.setGamePaused(true);
+  }
+
+  private handlePlatformPause(paused: boolean): void {
+    this.platformPaused = paused;
+    if (paused) {
+      this.resumeAfterPlatform = this.state.phase === 'playing' || this.state.phase === 'transition';
+      this.pauseAndMute();
+    } else if (this.resumeAfterPlatform) {
+      this.resumeAfterPlatform = false;
+      this.resumeGame(true);
+      if (document.hidden || this.blurred) gameplay(false);
+    } else if (!this.blurred && this.state.phase !== 'paused') {
+      this.music?.setGamePaused(false);
+    }
+  }
+
   private pauseGame(): void {
     const phase = this.state.phase;
     if (phase !== 'playing' && phase !== 'transition') return;
     this.state.pause();
+    // Для game_api_pause/resume SDK сам отправляет stop/start.
+    if (!this.platformPaused) gameplay(false);
     this.music?.setGamePaused(true);
     this.run?.pause();
     this.time.paused = true;
@@ -285,10 +338,11 @@ export class GameScene extends Phaser.Scene {
     this.ui.showPause();
   }
 
-  private resumeGame(): void {
-    if (this.state.phase !== 'paused' || document.hidden) return;
+  private resumeGame(fromPlatform = false): void {
+    if (this.state.phase !== 'paused' || document.hidden || this.platformPaused || this.blurred) return;
     this.unlockAudio();
     this.state.resume();
+    if (!fromPlatform) gameplay(true);
     this.music?.setGamePaused(false);
     this.run?.resume();
     this.ui.hideOverlay();
@@ -882,6 +936,7 @@ export class GameScene extends Phaser.Scene {
     const result = finishRound(this.state, this.progress, this.partyTask,
       this.hadRecordAtGameStart ? this.bestScoreAtGameStart : undefined);
     if (!result) return;
+    gameplay(false);
     this.run?.pause();
     for (const rewardId of result.gardenRewards) {
       this.run?.track('garden_reward_unlocked', {
@@ -924,7 +979,8 @@ export class GameScene extends Phaser.Scene {
     this.input.off('pointerdown', this.handlePointerDown, this);
     this.input.keyboard?.off('keydown', this.handlePauseKey, this);
     this.game.events.off(Phaser.Core.Events.HIDDEN, this.pauseGame, this);
-    this.game.events.off(Phaser.Core.Events.BLUR, this.pauseGame, this);
+    this.game.events.off(Phaser.Core.Events.BLUR, this.handleBlur, this);
+    this.game.events.off(Phaser.Core.Events.FOCUS, this.handleFocus, this);
     this.scale.off('resize', this.layout, this);
     this.time.paused = false;
     this.pausedTweens = [];
