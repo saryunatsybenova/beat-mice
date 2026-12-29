@@ -134,6 +134,12 @@ export class ProgressStore {
     return { gardenRewards, completedTask, newMouseCatcherTrophy };
   }
 
+  addGardenBonus(points: number): void {
+    this.progress.totalPoints += points;
+    this.pendingGardenNotice.push(...this.unlockEarnedRewards());
+    this.save();
+  }
+
   selectLook(look: MouseLook): void {
     if (!this.progress.unlockedLooks.includes(look)) return;
     this.progress.selectedLook = look;

@@ -4,6 +4,7 @@ import { isCumulative, type PartyTask } from './personalTasks';
 import type { ProgressStore } from './ProgressStore';
 import { PERSONAL_TASKS } from './settings';
 import { t } from './localization';
+import { GARDEN_BONUS, prepareGardenAd } from './vk';
 
 export function finishRound(state: GameState, progress: ProgressStore, party: PartyTask | undefined,
   recordAtStart: number | undefined) {
@@ -21,6 +22,7 @@ export function finishRound(state: GameState, progress: ProgressStore, party: Pa
     bestScore: saved.bestScore,
     newRecord: recordAtStart !== undefined && score > recordAtStart,
     totalPoints: saved.totalPoints,
+    gardenAd: prepareGardenAd(() => progress.addGardenBonus(GARDEN_BONUS)),
     canSave: progress.canSave,
     gardenRewards, completedTask, newMouseCatcherTrophy,
     garden: gardenProgress(saved.totalPoints, saved.unlockedRewards),

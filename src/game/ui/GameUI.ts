@@ -11,6 +11,7 @@ import { Collection } from './Collection';
 import { applyLookAtlas, lookIcon } from './lookPreview';
 import { gardenImage } from '../gardenArt';
 import type { RoundResult } from '../roundResult';
+import { GARDEN_BONUS } from '../vk';
 import type { ProgressStore } from '../ProgressStore';
 import type { PersonalTask } from '../personalTasks';
 import type { GardenEvent, GardenEventType } from '../GardenEvents';
@@ -823,7 +824,7 @@ export class GameUI {
       </dl>
       <p class="game-result-series">${t('bestStreak', { streak: result.bestStreak })}</p>
       <p class="game-result-summary">${t('highestPhase', { stage: result.gameStage })}</p>
-      <p class="game-result-summary">${t('resultSummary', { best: result.bestScore, total: result.totalPoints })}</p>
+      <p class="game-result-summary" data-total>${t('resultSummary', { best: result.bestScore, total: result.totalPoints })}</p>
       ${earned.length ? `<section class="game-result-rewards">
         <h3>${t('newReward')}</h3>
         <ul>${earned.map(({ id }) => `<li><img src="${gardenImage(this.scene, id)}" alt="">${t(`reward.${id}`)}</li>`).join('')}</ul>
@@ -840,6 +841,39 @@ export class GameUI {
     this.renderTargetArt(overlay, '.game-result-art');
     if (task) overlay.querySelector('.game-result-task')!.prepend(lookIcon(task.reward));
     applyLookAtlas(this.scene, overlay);
+    void this.showGardenAd(overlay, result);
+  }
+
+  private async showGardenAd(overlay: HTMLElement, result: RoundResult): Promise<void> {
+    const ad = await result.gardenAd;
+    if (!ad || !overlay.isConnected) return;
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    overlay.querySelector('.game-window-actions')!.after(note);
+    const points = GARDEN_BONUS;
+    const report = (success: boolean) => {
+      if (!overlay.isConnected) return;
+      note.textContent = t(success ? 'gardenAdSuccess' : 'gardenAdFailed', { points });
+      if (success) {
+        overlay.querySelector('[data-total]')!.textContent = t('resultSummary', {
+          best: result.bestScore, total: this.progress.snapshot.totalPoints,
+        });
+      }
+    };
+    if (ad.attempt) return ad.attempt.then(report);
+
+    note.textContent = t('gardenAdReward', { points });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = t('gardenAd');
+    note.after(button);
+    button.addEventListener('click', async () => {
+      if (!overlay.isConnected) return;
+      button.disabled = true;
+      const success = await ad.show();
+      button.remove();
+      report(success);
+    }, { once: true });
   }
 
 }

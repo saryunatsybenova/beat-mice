@@ -7,6 +7,7 @@ after(() => vite.close());
 const { GameState } = await vite.ssrLoadModule('/src/game/GameState.ts');
 const { ProgressStore } = await vite.ssrLoadModule('/src/game/ProgressStore.ts');
 const { finishRound } = await vite.ssrLoadModule('/src/game/roundResult.ts');
+const { enableVkAds } = await vite.ssrLoadModule('/src/game/vk.ts');
 
 function setup(saved, fail = false) {
   let value = JSON.stringify({ version: 3, bestScore: 3, totalPoints: 95, hasBestScore: true, ...saved });
@@ -104,4 +105,56 @@ test('phase 10 trophy requires a completed score above 1000 and is awarded once'
   const reloaded = new ProgressStore();
   assert.equal(reloaded.snapshot.hasMouseCatcherTrophy, true);
   assert.equal(play(reloaded, 1001).newMouseCatcherTrophy, false);
+});
+
+test('VK garden bonus requires a confirmed reward ad and is credited once per result', async () => {
+  const calls = [];
+  let available = true;
+  let show = async () => ({ result: true });
+  const client = {
+    async send(method, options) {
+      calls.push({ method, options });
+      if (method === 'VKWebAppCheckNativeAds') return { result: available };
+      return show();
+    },
+  };
+  const { progress } = setup();
+  function finish() {
+    const state = new GameState();
+    state.start();
+    for (let i = 0; i < 5; i++) state.applyMistake(true);
+    return finishRound(state, progress, undefined, undefined);
+  }
+  assert.equal(await finish().gardenAd, undefined);
+  enableVkAds(client, '123');
+  assert.equal(await finish().gardenAd, undefined);
+  assert.equal(calls.length, 0);
+
+  enableVkAds(client, '55006504');
+  available = false;
+  assert.equal(await finish().gardenAd, undefined);
+  available = true;
+  const round = finish();
+  const offer = await round.gardenAd;
+  assert.equal(offer.attempt, undefined);
+  assert.equal(calls.length, 2);
+  const before = progress.snapshot;
+  const first = offer.show();
+  assert.equal(offer.show(), first);
+  assert.equal(progress.snapshot.totalPoints, 95);
+  assert.equal(await first, true);
+  assert.equal((await round.gardenAd).show(), first);
+  assert.deepEqual(calls.map(call => call.method),
+    ['VKWebAppCheckNativeAds', 'VKWebAppCheckNativeAds', 'VKWebAppShowNativeAds']);
+  for (const { options } of calls) assert.deepEqual(options, { ad_format: 'reward', use_waterfall: false });
+  assert.equal(round.score, 0);
+  assert.deepEqual(round.gardenRewards, []);
+  assert.deepEqual(new ProgressStore().snapshot, { ...before, totalPoints: 105, unlockedRewards: ['flowerbed'] });
+  assert.deepEqual(progress.takeGardenNotice(), ['flowerbed']);
+
+  show = async () => ({ result: false });
+  assert.equal(await (await finish().gardenAd).show(), false);
+  show = async () => { throw Error('cancelled'); };
+  assert.equal(await (await finish().gardenAd).show(), false);
+  assert.equal(progress.snapshot.totalPoints, 105);
 });
